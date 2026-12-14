@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=61", "wheel>=0.40"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wifiscope-x"
+version = "1.0.0"
+description = "Privacy-conscious, passive network inventory and interface analytics for authorized networks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Dinesh Pathro" }]
+keywords = ["network-monitoring", "wifi", "inventory", "privacy", "kali-linux"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Networking :: Monitoring",
+]
+dependencies = []
+
+[project.optional-dependencies]
+tui = ["rich>=13.7", "textual>=0.70"]
+reports = ["openpyxl>=3.1", "reportlab>=4.0"]
+test = ["pytest>=8.0"]
+
+[project.scripts]
+wifiscope = "wifiscope_x.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+wifiscope_x = ["migrations/*.sql", "web/static/*", "web/static/vendor/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
