@@ -92,6 +92,7 @@ export type DomainAggregate = {
 
 export type Snapshot = {
   generated_at: string;
+  display_timezone: string;
   network: {
     interfaces: NetworkInterface[];
     default_gateways: Array<{ gateway?: string; interface?: string; family: number }>;

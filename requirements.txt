@@ -1,4 +1,4 @@
-# WiFiScope X V2 backend runtime dependencies.
+# WiFiScope X V3 backend runtime dependencies.
 # PostgreSQL, Redis, local assistant and test tooling are optional extras in pyproject.toml.
 alembic>=1.13,<2
 fastapi>=0.115,<1

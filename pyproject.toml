@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wifiscope-x"
-version = "2.0.0"
-description = "Browser-first, privacy-conscious network intelligence for authorized Kali Linux administration"
+version = "3.0.0"
+description = "Browser-first network intelligence and diagnostics for authorized Kali Linux administration"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -54,6 +54,7 @@ wifiscope_x = [
   "migrations/*.sql", "web/static/*", "web/static/vendor/*",
   "v2/alembic.ini", "v2/alembic/env.py", "v2/alembic/script.py.mako",
   "v2/alembic/versions/*.py", "v2/web/index.html", "v2/web/assets/*",
+  "v2/web/*.webmanifest", "v2/web/*.svg", "v2/web/sw.js",
 ]
 
 [tool.pytest.ini_options]

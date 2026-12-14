@@ -3,12 +3,14 @@ import { Activity, Check, ExternalLink, Github, Instagram, KeyRound, RotateCw, S
 import type { User } from '../types';
 import { api } from '../services/api';
 import { useAuth } from '../services/AuthContext';
+import { useLive } from '../services/LiveContext';
 import { Button, ErrorState, LoadingState, Notice, PageHeader, Panel, PanelTitle } from '../components/ui';
 
 type Diagnostics = { overall: boolean; checks: Array<{ name: string; ok: boolean; detail: string }>; data_safety: string };
 type SettingsData = {
   branding: { product: string; version: string; developer: string; edition: string; platform: string; license: string; github: string; instagram: string; support: string };
   monitoring: { sample_interval_seconds: number; inventory_interval_seconds: number; retention_days: number };
+  timezone: string;
   database: { dialect: string; integrity: string };
   remote_access: { enabled: boolean; bind_host: string; note: string };
   privacy: Record<string, string>;
@@ -17,6 +19,7 @@ type SettingsData = {
 
 export function SettingsPage() {
   const { user } = useAuth();
+  const { refresh } = useLive();
   const [data, setData] = useState<SettingsData | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [users, setUsers] = useState<User[]>([]);
@@ -27,6 +30,8 @@ export function SettingsPage() {
   const [sample, setSample] = useState(5);
   const [inventory, setInventory] = useState(60);
   const [retention, setRetention] = useState(90);
+  const [timezone, setTimezone] = useState('Asia/Kolkata');
+  const [savingTimezone, setSavingTimezone] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -44,6 +49,7 @@ export function SettingsPage() {
       setSample(settings.monitoring.sample_interval_seconds);
       setInventory(settings.monitoring.inventory_interval_seconds);
       setRetention(settings.monitoring.retention_days);
+      setTimezone(settings.timezone);
       if (user?.role === 'admin') {
         const [diagnosticResult, userResult] = await Promise.all([
           api.get<Diagnostics>('/diagnostics'),
@@ -66,6 +72,19 @@ export function SettingsPage() {
       setMessage('Monitoring intervals and local time-series retention were updated.'); await load();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Settings could not be saved.'); }
     finally { setSaving(false); }
+  }
+
+  async function saveTimezone(event: React.FormEvent) {
+    event.preventDefault(); setSavingTimezone(true); setError(null); setMessage(null);
+    try {
+      const result = await api.patch<{ timezone: string }>('/settings/timezone', { timezone: timezone.trim() });
+      setTimezone(result.timezone);
+      try { window.localStorage.setItem('wifiscope.display-timezone', result.timezone); }
+      catch { /* Browser storage may be disabled; live snapshots also carry the display timezone. */ }
+      setMessage(`Date and time display now uses ${result.timezone}. Stored event timestamps remain UTC.`);
+      await Promise.all([load(), refresh()]);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Timezone could not be saved.'); }
+    finally { setSavingTimezone(false); }
   }
 
   async function createUser(event: React.FormEvent) {
@@ -102,6 +121,7 @@ export function SettingsPage() {
       <Panel><PanelTitle title="Product & edition" subtitle="Current build metadata" /><div className="brand-info"><div className="brand-info-logo">W<span>×</span></div><div><b>{data?.branding.product} <span>{data?.branding.version}</span></b><small>{data?.branding.edition}</small><small>Developer {data?.branding.developer} · {data?.branding.platform} · {data?.branding.license}</small></div></div><div className="brand-links"><a href={data?.branding.github} target="_blank" rel="noreferrer"><Github size={14} /> GitHub <ExternalLink size={12} /></a><a href={data?.branding.instagram} target="_blank" rel="noreferrer"><Instagram size={14} /> Instagram <ExternalLink size={12} /></a><a href={data?.branding.support} target="_blank" rel="noreferrer">Support <ExternalLink size={12} /></a></div></Panel>
       <Panel><PanelTitle title="Security posture" subtitle="Defaults currently applied" /><div className="security-checks"><CheckLine label="Password-authenticated sessions" detail="HttpOnly · SameSite strict" /><CheckLine label="First-run setup" detail="Local loopback only" /><CheckLine label="Remote access" detail={data?.remote_access.enabled ? `Explicitly enabled · ${data.remote_access.bind_host}` : 'Disabled · loopback bind'} /><CheckLine label="DNS and device attribution" detail="Aggregate DNS only · no device DNS" /><CheckLine label="Command execution API" detail="Not exposed" /></div></Panel>
     </div>
+    {user?.role === 'admin' && <Panel className="monitoring-settings-panel"><PanelTitle title="Display timezone" subtitle="Shared application display preference; stored event times remain UTC." /><form className="settings-fields" onSubmit={saveTimezone}><label>IANA timezone <span>Examples: Asia/Kolkata, UTC, Europe/London</span><input type="text" value={timezone} onChange={(event) => setTimezone(event.target.value)} maxLength={64} required /></label><div className="settings-save"><span>Timezone labels are applied in the browser. Backend timestamps remain UTC and include this display timezone as metadata.</span><Button type="submit" disabled={savingTimezone}>{savingTimezone ? <span className="button-spinner" /> : <Save size={15} />}{savingTimezone ? 'Saving…' : 'Save timezone'}</Button></div></form></Panel>}
     {user?.role === 'admin' && <Panel className="monitoring-settings-panel"><PanelTitle title="Monitoring & retention" subtitle="Changes are stored in the local database and take effect without a restart." /><form className="settings-fields" onSubmit={saveMonitoring}><label>Host counter sample interval <span>seconds · 1–60</span><input type="number" min="1" max="60" value={sample} onChange={(event) => setSample(Number(event.target.value))} required /></label><label>Passive inventory refresh <span>seconds · 15–3600</span><input type="number" min="15" max="3600" value={inventory} onChange={(event) => setInventory(Number(event.target.value))} required /></label><label>Time-series retention <span>days · 1–3650</span><input type="number" min="1" max="3650" value={retention} onChange={(event) => setRetention(Number(event.target.value))} required /></label><div className="settings-save"><span>Devices remain until reviewed separately. Expired DNS, samples, and audit history are pruned by policy.</span><Button type="submit" disabled={saving}>{saving ? <span className="button-spinner" /> : <Save size={15} />}{saving ? 'Saving…' : 'Save monitoring settings'}</Button></div></form></Panel>}
     <div className="settings-two-col">
       <Panel><PanelTitle title="Runtime diagnostics" subtitle="Checks are read-only except for an audit record of the diagnostic run." action={diagnostics && <span className={`status-chip ${diagnostics.overall ? 'status-chip-ok' : 'status-chip-muted'}`}>{diagnostics.overall ? 'Core ready' : 'Review checks'}</span>} />

@@ -11,6 +11,12 @@ type LiveState = {
 };
 const LiveContext = createContext<LiveState | null>(null);
 
+function rememberDisplayTimezone(timezone?: string | null) {
+  if (!timezone || typeof window === 'undefined') return;
+  try { window.localStorage.setItem('wifiscope.display-timezone', timezone); }
+  catch { /* Private browsing or storage policy may disable local storage. */ }
+}
+
 export function LiveProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -19,6 +25,7 @@ export function LiveProvider({ children }: PropsWithChildren) {
   const refresh = useCallback(async () => {
     try {
       const data = await api.get<Snapshot>('/overview');
+      rememberDisplayTimezone(data.display_timezone);
       setSnapshot(data);
     } catch {
       // Keep the last known actual snapshot visible; connection status reports the failure.
@@ -42,7 +49,7 @@ export function LiveProvider({ children }: PropsWithChildren) {
     const connect = () => {
       if (!alive) return;
       const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      socket = new WebSocket(`${scheme}//${window.location.host}/api/ws`);
+      socket = new WebSocket(`${scheme}//${window.location.host}/api/v3/ws`);
       socket.onopen = () => {
         if (!alive) return;
         retryDelay = 1000;
@@ -52,7 +59,10 @@ export function LiveProvider({ children }: PropsWithChildren) {
         if (!alive) return;
         try {
           const message = JSON.parse(event.data) as { type?: string; data?: Snapshot };
-          if (message.type === 'snapshot' && message.data) setSnapshot(message.data);
+          if (message.type === 'snapshot' && message.data) {
+            rememberDisplayTimezone(message.data.display_timezone);
+            setSnapshot(message.data);
+          }
         } catch {
           // Ignore malformed frames; a later full snapshot will recover state.
         }
@@ -76,6 +86,12 @@ export function LiveProvider({ children }: PropsWithChildren) {
       socket?.close();
     };
   }, [user, refresh]);
+
+  useEffect(() => {
+    if (user) return;
+    try { window.localStorage.removeItem('wifiscope.display-timezone'); }
+    catch { /* Local storage may be disabled by browser policy. */ }
+  }, [user]);
 
   const value = useMemo(() => ({ snapshot, connection, refresh }), [snapshot, connection, refresh]);
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;

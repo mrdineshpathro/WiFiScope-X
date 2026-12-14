@@ -28,11 +28,12 @@ def show_banner(stream=None, *, force: bool = False) -> bool:
         f"{purple}╚███╔███╔╝██║██║     ██║███████║╚██████╔╝██║     ███████╗{reset}",
         f"{purple} ╚══╝╚══╝ ╚═╝╚═╝     ╚═╝╚══════╝ ╚═════╝ ╚═╝     ╚══════╝{reset}",
         f"{cyan}Tool Name: WiFiScope X{reset}  {green}Mode: Authorized Network Monitoring{reset}",
-        "Developer: Dinesh Pathro  |  Version: 2.0.0",
+        "Developer: Dinesh Pathro  |  Version: 3.0.0",
+        "Edition: Advanced Network Intelligence OS",
         "Platform: Kali Linux  |  License: MIT",
         "GitHub:    https://github.com/mrdineshpathro",
         "Instagram: https://www.instagram.com/mr_dineshpatro",
-        "Support:   https://buymeacoffee.com/mrdineshpathro",
+        "Support:   https://buymeacoffee.com/mrdineshpatro",
         "",
     ]
     print("\n".join(lines), file=stream)

@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from wifiscope_x.models import DeviceObservation
@@ -48,8 +49,10 @@ class V2ApplicationTests(unittest.TestCase):
         root = self.client.get("/")
         self.assertEqual(root.status_code, 200)
         self.assertIn(b"WiFiScope X", root.content)
-        self.assertEqual(self.client.get("/api/health").json()["version"], "2.0.0")
+        self.assertEqual(self.client.get("/api/health").json()["version"], "3.0.0")
+        self.assertEqual(self.client.get("/api/v3/health").json()["version"], "3.0.0")
         self.assertTrue(self.client.get("/api/auth/status").json()["setup_required"])
+        self.assertTrue(self.client.get("/api/v3/auth/status").json()["setup_required"])
         self.assertEqual(self.client.get("/api/overview").status_code, 401)
         self.assertEqual(self.client.get("/api/openapi.json").status_code, 401)
         setup = self.client.post("/api/auth/setup", json={
@@ -67,6 +70,68 @@ class V2ApplicationTests(unittest.TestCase):
             "username": "second", "display_name": "Second", "password": "another-long-passphrase-2026",
         })
         self.assertEqual(second.status_code, 409)
+
+    def test_display_timezone_configuration_requires_an_iana_name(self) -> None:
+        self.assertEqual(Settings(_env_file=None, timezone="UTC").timezone, "UTC")
+        with self.assertRaises(ValidationError):
+            Settings(_env_file=None, timezone="Invalid/Timezone")
+
+    def test_v3_routes_persist_dashboard_layout_and_timezone(self) -> None:
+        self.setup_admin()
+        self.assertEqual(self.client.get("/api/v3/overview").json()["display_timezone"], "Asia/Kolkata")
+        initial = self.client.get("/api/v3/dashboard/preferences")
+        self.assertEqual(initial.status_code, 200, initial.text)
+        self.assertEqual(initial.json()["widgets"], ["interfaces", "neighbors", "gateway", "alerts"])
+
+        saved = self.client.put("/api/v3/dashboard/preferences", json={
+            "widgets": ["alerts", "interfaces"],
+        })
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(saved.json()["widgets"], ["alerts", "interfaces"])
+        self.assertEqual(self.client.get("/api/dashboard/preferences").json()["widgets"], ["alerts", "interfaces"])
+        self.assertEqual(self.client.put("/api/v3/dashboard/preferences", json={
+            "widgets": ["alerts", "alerts"],
+        }).status_code, 422)
+
+        admin_token = self.client.cookies.get("wifiscope_session")
+        self.assertTrue(admin_token)
+        created = self.client.post("/api/auth/users", json={
+            "username": "reader", "display_name": "Read Only", "role": "viewer",
+            "password": "viewer-long-passphrase-2026",
+        })
+        self.assertEqual(created.status_code, 201, created.text)
+        self.client.cookies.clear()
+        self.assertEqual(self.client.post("/api/v3/auth/login", json={
+            "username": "reader", "password": "viewer-long-passphrase-2026",
+        }).status_code, 200)
+        self.assertEqual(self.client.get("/api/v3/dashboard/preferences").json()["widgets"],
+                         ["interfaces", "neighbors", "gateway", "alerts"])
+        self.assertEqual(self.client.patch("/api/v3/settings/timezone", json={"timezone": "UTC"}).status_code, 403)
+        admin_preferences = self.client.get("/api/v3/dashboard/preferences", headers={
+            "Authorization": f"Bearer {admin_token}",
+        })
+        self.assertEqual(admin_preferences.json()["widgets"], ["alerts", "interfaces"])
+
+        timezone_update = self.client.patch("/api/v3/settings/timezone", json={"timezone": "UTC"},
+                                            headers={"Authorization": f"Bearer {admin_token}"})
+        self.assertEqual(timezone_update.status_code, 200, timezone_update.text)
+        self.assertEqual(timezone_update.json()["timezone"], "UTC")
+        self.assertEqual(self.client.get("/api/v3/settings").json()["timezone"], "UTC")
+        self.assertEqual(self.client.get("/api/overview").json()["display_timezone"], "UTC")
+        self.assertEqual(self.client.patch("/api/v3/settings/timezone", json={
+            "timezone": "Invalid/Timezone",
+        }, headers={"Authorization": f"Bearer {admin_token}"}).status_code, 422)
+
+    def test_pwa_shell_assets_are_served_without_caching_api_data(self) -> None:
+        manifest = self.client.get("/manifest.webmanifest")
+        self.assertEqual(manifest.status_code, 200, manifest.text)
+        self.assertEqual(manifest.json()["short_name"], "WiFiScope X")
+        icon = self.client.get("/wifiscope-icon.svg")
+        self.assertEqual(icon.status_code, 200)
+        worker = self.client.get("/sw.js")
+        self.assertEqual(worker.status_code, 200)
+        self.assertIn("url.pathname.startsWith(API_PREFIX)", worker.text)
+        self.assertIn("request.mode === 'navigate'", worker.text)
 
     def test_setup_is_loopback_only_and_mutations_check_origin(self) -> None:
         remote = TestClient(self.app, client=("192.0.2.45", 40222))
@@ -184,10 +249,11 @@ class V2ApplicationTests(unittest.TestCase):
         report = self.client.post("/api/reports", json={"format": "json"})
         self.assertEqual(report.status_code, 201)
         body = report.json()
-        self.assertEqual(body["version"], "2.0.0")
+        self.assertEqual(body["version"], "3.0.0")
         self.assertIn("limitations", body)
         self.assertIn("Content-Disposition", report.headers)
         self.assertEqual(self.client.get("/api/openapi.json").status_code, 200)
+        self.assertEqual(self.client.get("/api/v3/openapi.json").status_code, 200)
         self.assertEqual(self.client.get("/api/reports/history").status_code, 200)
         csv_report = self.client.post("/api/reports", json={"format": "csv"})
         self.assertEqual(csv_report.status_code, 201)

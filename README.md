@@ -1,4 +1,4 @@
-# WiFiScope X 2.0.0
+# WiFiScope X 3.0.0
 
 **Network Intelligence Center · Kali Linux · MIT**
 
@@ -26,7 +26,7 @@ Requirements: Kali/Linux, Python 3.10+, and `iproute2` recommended for richer ro
 ./status.sh
 ```
 
-Open **<http://127.0.0.1:8080>**. On first run, create an administrator from this loopback page using a unique passphrase of at least 14 characters. Setup is intentionally local-only. Passwords are stored as salted scrypt hashes; browser sessions use opaque, revocable tokens in HttpOnly, SameSite=Strict cookies.
+Open **<http://127.0.0.1:8080>**. On first run, create an administrator from this loopback page using a unique passphrase of at least 14 characters. Setup is intentionally local-only. Passwords are stored as salted scrypt hashes; browser sessions use opaque, revocable tokens in HttpOnly, SameSite=Strict cookies. The installable PWA caches only the static application shell/assets; its service worker bypasses `/api` entirely, so live telemetry is online-only and authenticated responses are not cached.
 
 ```bash
 ./logs.sh          # follow the service log; use --lines 200 to inspect a fixed tail
@@ -40,28 +40,28 @@ Open **<http://127.0.0.1:8080>**. On first run, create an administrator from thi
 ./uninstall.sh --purge  # asks before deleting saved state; requires a terminal
 ```
 
-The installer and service run as the regular user. `install.sh` asks before installing missing system packages with `apt`; it does not install a root daemon. The default database is `${XDG_STATE_HOME:-~/.local/state}/wifiscope-x/wifiscope-v2.sqlite3`, with owner-only permissions where supported. Alembic migrations run at backend startup.
+The installer and service run as the regular user. `install.sh` asks before installing missing system packages with `apt`; it does not install a root daemon. The default database remains `${XDG_STATE_HOME:-~/.local/state}/wifiscope-x/wifiscope-v2.sqlite3` to preserve existing V2 data and configuration, with owner-only permissions where supported. Alembic migrations run at backend startup; the V3 settings use the existing schema's key/value table.
 
-The non-interactive service CLI is also available as `wifiscope serve`, `wifiscope status`, `wifiscope doctor`, `wifiscope logs`, `wifiscope backup PATH` and `wifiscope restore PATH`. There is no V2 terminal monitoring menu.
+The non-interactive service CLI is also available as `wifiscope serve`, `wifiscope status`, `wifiscope doctor`, `wifiscope logs`, `wifiscope backup PATH` and `wifiscope restore PATH`. Normal operation and configuration are in the authenticated browser UI, not an interactive terminal menu.
 
 ## Browser modules
 
-- **Overview:** live local route/interface state, passive neighbor inventory and sampled host counters.
+- **Overview:** live local route/interface state, passive neighbor inventory and sampled host counters. Choose, reorder and save summary cards per account; values remain sourced from actual host measurements.
 - **Device inventory:** search, local display aliases, observation provenance and detail drawer. Unknown/estimated fields stay marked; no router topology is fabricated.
 - **Traffic analytics:** RX/TX samples by range/interface, plus an administrator-only “Sample now” action. The first counter reading establishes a baseline.
 - **DNS analytics:** aggregate domain query counts. Administrators may upload a compatible local Pi-hole CSV (maximum 5 MiB); only timestamp/domain/type/status aggregates are stored. Import formats vary by Pi-hole version; verify the export first.
 - **Alerts:** administrator-enabled new-neighbor or local host RX/TX rate rules, cooldown, acknowledgement and rule controls. Rules only act on future real observations.
-- **Reports:** administrator-generated JSON, CSV or HTML downloads and metadata history. Files are not retained by the backend. PDF/XLSX exports are not included in V2.0.0.
+- **Reports:** administrator-generated JSON, CSV or HTML downloads and metadata history. Files are not retained by the backend. PDF/XLSX exports are not included in V3.0.0.
 - **Local assistant:** optional Ollama integration, disabled by default. If enabled, its endpoint must be loopback-only; the prompt contains aggregate counts and host totals, not device identifiers or DNS names. AI responses can be wrong.
-- **Settings:** sampling/retention controls, account roles, password changes, runtime diagnostics and optional-service status.
+- **Settings:** sampling/retention controls, administrator-managed IANA display timezone, account roles, password changes, runtime diagnostics and optional-service status. Event timestamps remain stored in UTC.
 
 The admin account can create `admin` or read-only `viewer` users. Viewer access is authenticated and read-only. Disabling a user or changing their role revokes their existing sessions.
 
 ## API and realtime updates
 
-All data and administrative API routes require an authenticated session; `/api/auth/status`, `/api/auth/login`, `/api/auth/setup` and the minimal `/api/health` endpoint are the bootstrap/health exceptions. The authenticated OpenAPI document is at **`/api/openapi.json`**. Realtime connections use authenticated **`/api/ws`** WebSocket snapshots and **`/api/events`** SSE snapshots.
+The stable V3 API is under **`/api/v3`**; the prior `/api` routes remain mounted for V2 client compatibility. Data and administrative endpoints require an authenticated session. `/api/v3/auth/status`, `/api/v3/auth/login`, `/api/v3/auth/setup` and `/api/v3/health` are bootstrap/health exceptions. The authenticated OpenAPI document is **`/api/v3/openapi.json`**. Realtime updates are available at authenticated **`/api/v3/ws`** and **`/api/v3/events`**; corresponding `/api` aliases remain supported.
 
-Common endpoints include `GET /api/overview`, `GET /api/network`, `GET /api/devices`, `POST /api/devices/refresh`, `GET /api/traffic`, `POST /api/traffic/sample`, `GET /api/dns`, `POST /api/dns/import-pihole`, `GET /api/alerts`, `POST /api/alerts/rules`, `GET /api/settings`, `PATCH /api/settings/monitoring`, `GET /api/diagnostics`, and `POST /api/reports`. See [API details](docs/api.md).
+Common endpoints include `GET /api/v3/overview`, `GET /api/v3/network`, `GET /api/v3/devices`, `POST /api/v3/devices/refresh`, `GET /api/v3/traffic`, `POST /api/v3/traffic/sample`, `GET /api/v3/dns`, `POST /api/v3/dns/import-pihole`, `GET /api/v3/alerts`, `POST /api/v3/alerts/rules`, `GET /api/v3/dashboard/preferences`, `PUT /api/v3/dashboard/preferences`, `GET /api/v3/settings`, `PATCH /api/v3/settings/monitoring`, `PATCH /api/v3/settings/timezone`, `GET /api/v3/diagnostics`, and `POST /api/v3/reports`. See [API details](docs/api.md).
 
 ## Remote use and optional services
 
@@ -85,7 +85,7 @@ cd frontend && npm ci && npm run build
 cd .. && make test-native
 ```
 
-`npm run build` writes the packaged static browser client to `src/wifiscope_x/v2/web/`. For UI development, run `wifiscope serve` in one terminal and `npm run dev` from `frontend/` in another; Vite proxies `/api` and `/api/ws` to the loopback backend. The C/C++/Assembly and other language tools are optional stand-alone helpers; see [language roles](docs/language-roles.md) and [`optional/README.md`](optional/README.md). Tests use isolated SQLite databases and do not require a live router or Wi-Fi adapter.
+`npm run build` writes the packaged static browser client to `src/wifiscope_x/v2/web/`. For UI development, run `wifiscope serve` in one terminal and `npm run dev` from `frontend/` in another; Vite proxies `/api/v3` (including WebSocket upgrades) to the loopback backend while legacy `/api` routes remain available. The C/C++/Assembly and other language tools are optional stand-alone helpers; see [language roles](docs/language-roles.md) and [`optional/README.md`](optional/README.md). Tests use isolated SQLite databases and do not require a live router or Wi-Fi adapter.
 
 ## Limitations that matter
 
@@ -93,7 +93,7 @@ cd .. && make test-native
 - No router-wide/per-device byte counters, session-duration analytics, active health probes, OUI lookup, OS fingerprinting or device graph/topology are asserted.
 - DNS capture is not enabled; only explicitly imported aggregate exports are stored. Individual DNS attribution is disabled.
 - PostgreSQL support is optional and code-path availability is not a claim of deployment validation. Redis is an optional invalidation bus. Both require administrator configuration.
-- Browser-generated reports currently support JSON, CSV and HTML; no PDF/XLSX output in V2.0.0.
+- Browser-generated reports currently support JSON, CSV and HTML; no PDF/XLSX output in V3.0.0.
 - The optional language helpers are not all loaded by the Python backend and may require toolchains not installed on Kali by default.
 
 See [privacy](docs/privacy.md), [security](SECURITY.md), [architecture/status matrix](docs/architecture.md), [language roles](docs/language-roles.md), [contributing](CONTRIBUTING.md) and [third-party notices](docs/third-party.md).

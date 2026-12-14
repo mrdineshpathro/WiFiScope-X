@@ -40,11 +40,37 @@ export function formatBytes(value: number, perSecond = false) {
   return `${amount.toFixed(digits)} ${units[index]}${perSecond ? '/s' : ''}`;
 }
 
-export function formatDate(value?: string | number | null) {
+function configuredDisplayTimezone() {
+  try {
+    return typeof window === 'undefined' ? undefined : window.localStorage.getItem('wifiscope.display-timezone') || undefined;
+  } catch { /* Fall back to the browser's locale if storage is blocked. */ }
+  return undefined;
+}
+
+export function formatDate(value?: string | number | null, timeZone = configuredDisplayTimezone()) {
   if (value === null || value === undefined) return '—';
   const date = typeof value === 'number' ? new Date(value * 1000) : new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+}
+
+export function formatTime(value: number, includeSeconds = false, timeZone = configuredDisplayTimezone()) {
+  const date = new Date(value * 1000);
+  if (Number.isNaN(date.getTime())) return '—';
+  const options: Intl.DateTimeFormatOptions = {
+    hour: '2-digit', minute: '2-digit', ...(includeSeconds ? { second: '2-digit' } : {}), timeZone,
+  };
+  try {
+    return new Intl.DateTimeFormat(undefined, options).format(date);
+  } catch {
+    const fallback = { ...options };
+    delete fallback.timeZone;
+    return new Intl.DateTimeFormat(undefined, fallback).format(date);
+  }
 }
 
 export function Button({ children, variant = 'primary', className = '', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' | 'danger' }) {

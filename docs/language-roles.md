@@ -1,6 +1,6 @@
-# V2 language roles
+# V3 language roles
 
-WiFiScope X V2.0.0 is a Python/FastAPI service with a React/TypeScript browser interface. The optional standalone helpers preserve the requested multilingual roles without adding them to the trusted runtime path. A helper's presence does not imply a vendor-router integration or a feature claim in the dashboard.
+WiFiScope X V3.0.0 is a Python/FastAPI service with a React/TypeScript browser interface. The optional standalone helpers preserve the requested multilingual roles without adding them to the trusted runtime path. A helper's presence does not imply a vendor-router integration or a feature claim in the dashboard.
 
 | Language | Role in this repository | Runtime status |
 |---|---|---|
@@ -13,7 +13,7 @@ WiFiScope X V2.0.0 is a Python/FastAPI service with a React/TypeScript browser i
 | Go | Bounded read-only HTTP helper for an explicitly supplied API endpoint | Standalone optional utility; not a router adapter |
 | Rust | JSON counter-input validation helper | Standalone optional utility |
 | Assembly | Optional x86-64 unsigned counter delta primitive with C fallback | Standalone optional native helper |
-| SQL | Versioned V2 schema migration and parameterized database operations | Core persistence layer |
+| SQL | Retained V2-namespaced schema and parameterized database operations; V3 display preferences reuse the existing settings table | Core persistence layer |
 | Perl | dnsmasq lease input parser | Standalone optional utility |
 | Ruby | HTML/text report rendering from JSON input | Standalone optional utility |
 | PHP | Local read-only report/API view | Standalone optional utility; not the supported browser server |

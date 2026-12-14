@@ -1,6 +1,6 @@
 import type { ApiError } from '../types';
 
-const API = '/api';
+const API = '/api/v3';
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -43,6 +43,7 @@ export const api = {
     method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body ?? {}),
   }),
   patch: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
+  put: <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
   async download(path: string, body: unknown): Promise<{ blob: Blob; filename: string }> {
     const response = await fetch(`${API}${path}`, {

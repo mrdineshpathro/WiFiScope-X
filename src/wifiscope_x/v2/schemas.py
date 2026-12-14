@@ -100,6 +100,34 @@ class MonitoringSettingsUpdate(StrictModel):
         return self
 
 
+class DashboardPreferencesUpdate(StrictModel):
+    widgets: list[Literal["interfaces", "neighbors", "gateway", "alerts"]] = Field(
+        min_length=1, max_length=4,
+    )
+
+    @field_validator("widgets")
+    @classmethod
+    def widgets_must_be_unique(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("dashboard widgets must be unique")
+        return value
+
+
+class TimezoneUpdate(StrictModel):
+    timezone: str = Field(min_length=1, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def valid_iana_timezone(cls, value: str) -> str:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("timezone must be a valid IANA timezone, for example Asia/Kolkata") from exc
+        return value
+
+
 class ReportRequest(StrictModel):
     format: Literal["json", "csv", "html"] = "json"
 

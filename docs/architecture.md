@@ -1,4 +1,4 @@
-# V2 architecture and implementation status
+# V3 architecture and implementation status
 
 ## Data flow
 
@@ -18,9 +18,9 @@ Linux kernel /proc + iproute2 + sysfs (read-only)
                                                      http://127.0.0.1:8080
 ```
 
-The UI is the operational control plane. The console entry point exposes only backend lifecycle/status, logs, diagnostics and backup/restore operations; there is no V2 interactive terminal menu. The service defaults to loopback. It does not require root and executes no user-supplied command strings.
+The UI is the operational control plane. The console entry point exposes only backend lifecycle/status, logs, diagnostics and backup/restore operations; normal administration stays in the browser. The service defaults to loopback. It does not require root and executes no user-supplied command strings.
 
-## Implemented in V2.0.0
+## Retained V2 baseline
 
 - Browser app with authenticated first-run setup, login/logout, admin/viewer roles, password updates, account controls, responsive navigation and data-backed controls.
 - FastAPI REST API, authenticated OpenAPI document, WebSocket snapshots and SSE events.
@@ -32,6 +32,16 @@ The UI is the operational control plane. The console entry point exposes only ba
 - Actual snapshot reports in JSON/CSV/HTML; report metadata history; runtime diagnostics and time-series retention settings.
 - Optional Redis invalidation channel and optional local Ollama summary assistant. Redis messages are only event triggers; Ollama receives aggregate counts/host totals and is constrained to loopback.
 - Kali/Linux lifecycle scripts, safe local SQLite backup/restore, Docker host-network deployment and the requested optional language-role modules.
+
+## V3.0.0 additions
+
+- Published the same authenticated routers under `/api/v3` while retaining `/api` aliases and the existing V2-namespaced tables/database path. This avoids a destructive data/configuration reset for existing installations.
+- Added per-account dashboard card visibility/order in the existing key/value settings table, with strict validation and audit history.
+- Added a validated shared IANA display timezone setting. API event timestamps remain UTC; snapshots include the display-timezone label and the browser applies it only when formatting dates.
+- Added an installable PWA manifest/icon and static-shell service worker that bypasses API data; route-level code splitting reduces initial download size.
+- Updated package, CLI, frontend and service branding to 3.0.0 / Advanced Network Intelligence OS.
+
+These additions do not make unavailable router integrations, device-level counters, topology, automatic DNS ingest or PDF/XLSX reporting available. They are ordinary persisted preferences, not new monitoring sources.
 
 ## Explicitly unavailable
 

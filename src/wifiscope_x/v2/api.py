@@ -23,21 +23,30 @@ from wifiscope_x.dns import normalize_domain
 from wifiscope_x.network import collect_interfaces
 
 from .auth import get_current_user, get_db, require_admin
-from .models import (AlertRule, AuditEvent, Device, DomainAggregate,
+from .models import (AlertRule, AppSetting, AuditEvent, Device, DomainAggregate,
                      NetworkAlert, ReportRecord, User, utc_now)
 from .schemas import (AlertAcknowledge, AlertRuleCreate, AlertRuleUpdate, AliasUpdate,
-                      AssistantRequest, MonitoringSettingsUpdate, ReportRequest)
+                      AssistantRequest, DashboardPreferencesUpdate, MonitoringSettingsUpdate,
+                      ReportRequest, TimezoneUpdate)
+from . import __version__
 from .services import (aggregate_domains, alert_dict, audit, build_snapshot, collect_network,
                        create_alert_rule, device_dict, get_device, iso_utc, latest_bandwidth,
-                       list_devices, read_runtime_settings, refresh_inventory,
-                       rule_dict, sample_host_counters, save_runtime_setting,
-                       summary_metrics, store_interfaces)
+                       list_devices, read_display_timezone, read_runtime_settings,
+                       refresh_inventory, rule_dict, sample_host_counters,
+                       save_runtime_setting, summary_metrics, store_interfaces)
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/api", tags=["network operations"])
+router = APIRouter(tags=["network operations"])
 
 RANGE_SECONDS = {"1h": 3600, "24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
 MAX_DNS_IMPORT_BYTES = 5 * 1024 * 1024
+DEFAULT_DASHBOARD_WIDGETS = ["interfaces", "neighbors", "gateway", "alerts"]
+DASHBOARD_WIDGET_LABELS = {
+    "interfaces": "Active interfaces",
+    "neighbors": "Observed neighbors",
+    "gateway": "Default route",
+    "alerts": "Open alerts",
+}
 
 
 def _database(request: Request):
@@ -68,20 +77,31 @@ def _publish_local_refresh(request: Request) -> None:
     redis = getattr(request.app.state, "redis", None)
     if redis is not None:
         try:
-            asyncio.get_running_loop().create_task(redis.publish("wifiscope:v2:snapshot-invalidated", "1"))
+            asyncio.get_running_loop().create_task(redis.publish("wifiscope:v3:snapshot-invalidated", "1"))
         except RuntimeError:
             pass
 
 
 def _build_report(db: Session, request: Request) -> dict[str, Any]:
-    snapshot = build_snapshot(db, sample_interval=int(request.app.state.runtime["sample_interval_seconds"]))
+    snapshot = build_snapshot(
+        db,
+        sample_interval=int(request.app.state.runtime["sample_interval_seconds"]),
+        timezone_default=request.app.state.settings.timezone,
+    )
     summary = summary_metrics(db)
     return {
         "product": "WiFiScope X",
-        "version": "2.0.0",
+        "version": __version__,
+        "developer": "Dinesh Pathro",
+        "developer_links": {
+            "github": "https://github.com/mrdineshpathro",
+            "instagram": "https://www.instagram.com/mr_dineshpatro",
+            "support": "https://buymeacoffee.com/mrdineshpathro",
+        },
         "generated_at": snapshot["generated_at"],
+        "timezone": snapshot["display_timezone"],
         "platform": "Kali Linux / Linux",
-        "edition": "Network Intelligence Center",
+        "edition": "Advanced Network Intelligence OS",
         "scope": "Authorized, passive local inventory; host-interface counters; aggregate DNS only.",
         "network": snapshot["network"],
         "devices": snapshot["devices"],
@@ -128,7 +148,50 @@ def _render_report(report: dict[str, Any], fmt: str) -> tuple[bytes, str]:
 @router.get("/overview")
 def overview(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     runtime = _runtime_settings(request, db)
-    return build_snapshot(db, sample_interval=runtime["sample_interval_seconds"])
+    return build_snapshot(db, sample_interval=runtime["sample_interval_seconds"],
+                          timezone_default=request.app.state.settings.timezone)
+
+
+@router.get("/dashboard/preferences")
+def get_dashboard_preferences(user: User = Depends(get_current_user),
+                              db: Session = Depends(get_db)) -> dict[str, Any]:
+    key = f"dashboard-layout:{user.id}"
+    setting = db.get(AppSetting, key)
+    widgets = list(DEFAULT_DASHBOARD_WIDGETS)
+    if setting is not None:
+        try:
+            stored = json.loads(setting.value)
+            if isinstance(stored, list):
+                filtered = list(dict.fromkeys(item for item in stored
+                                              if isinstance(item, str) and item in DASHBOARD_WIDGET_LABELS))
+                if filtered:
+                    widgets = filtered
+        except (json.JSONDecodeError, TypeError):
+            pass
+    return {
+        "widgets": widgets,
+        "available_widgets": [{"id": widget, "label": label}
+                               for widget, label in DASHBOARD_WIDGET_LABELS.items()],
+        "updated_at": iso_utc(setting.updated_at) if setting is not None else None,
+    }
+
+
+@router.put("/dashboard/preferences")
+def update_dashboard_preferences(payload: DashboardPreferencesUpdate,
+                                 user: User = Depends(get_current_user),
+                                 db: Session = Depends(get_db)) -> dict[str, Any]:
+    key = f"dashboard-layout:{user.id}"
+    value = json.dumps(payload.widgets, separators=(",", ":"))
+    setting = db.get(AppSetting, key)
+    if setting is None:
+        db.add(AppSetting(key=key, value=value, updated_by=user.id))
+    else:
+        setting.value = value
+        setting.updated_by = user.id
+        setting.updated_at = utc_now()
+    audit(db, user.id, "dashboard_layout_updated", key, {"widgets": payload.widgets})
+    db.commit()
+    return {"widgets": payload.widgets, "updated_at": iso_utc(utc_now())}
 
 
 @router.get("/network")
@@ -327,12 +390,13 @@ def get_settings(request: Request, db: Session = Depends(get_db),
                  _user: User = Depends(get_current_user)) -> dict[str, Any]:
     runtime = _runtime_settings(request, db)
     config = request.app.state.settings.public_configuration()
-    return {"branding": {"product": "WiFiScope X", "version": "2.0.0", "developer": "Dinesh Pathro",
-                          "edition": "Network Intelligence Center", "platform": "Kali Linux",
+    return {"branding": {"product": "WiFiScope X", "version": __version__, "developer": "Dinesh Pathro",
+                          "edition": "Advanced Network Intelligence OS", "platform": "Kali Linux",
                           "license": "MIT", "github": "https://github.com/mrdineshpathro",
                           "instagram": "https://www.instagram.com/mr_dineshpatro",
                           "support": "https://buymeacoffee.com/mrdineshpathro"},
             "monitoring": runtime,
+            "timezone": read_display_timezone(db, request.app.state.settings.timezone),
             "database": {"dialect": request.app.state.database.dialect,
                          "integrity": "not checked"},
             "remote_access": {"enabled": bool(config["remote_access_enabled"]),
@@ -361,6 +425,23 @@ def update_monitoring_settings(payload: MonitoringSettingsUpdate, request: Reque
         request.app.state.runtime[key] = int(value)
     _publish_local_refresh(request)
     return {"monitoring": dict(request.app.state.runtime)}
+
+
+@router.patch("/settings/timezone")
+def update_timezone(payload: TimezoneUpdate, request: Request,
+                    admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict[str, str]:
+    key = "display_timezone"
+    setting = db.get(AppSetting, key)
+    if setting is None:
+        db.add(AppSetting(key=key, value=payload.timezone, updated_by=admin.id))
+    else:
+        setting.value = payload.timezone
+        setting.updated_by = admin.id
+        setting.updated_at = utc_now()
+    audit(db, admin.id, "display_timezone_updated", key, {"timezone": payload.timezone})
+    db.commit()
+    _publish_local_refresh(request)
+    return {"timezone": payload.timezone}
 
 
 @router.get("/routers/capabilities")

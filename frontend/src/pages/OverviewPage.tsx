@@ -1,18 +1,39 @@
-import { useMemo, useState } from 'react';
-import { Activity, ArrowRight, ArrowUpRight, Bell, CircleHelp, Clock3, Globe2, Network, RefreshCw, Router, ShieldCheck, Wifi } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Activity, ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Bell, CircleHelp, Clock3, Globe2, Network, RefreshCw, Router, ShieldCheck, Wifi } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { api } from '../services/api';
 import type { Device } from '../types';
 import { useLive } from '../services/LiveContext';
 import { DeviceDrawer } from '../components/DeviceDrawer';
 import { TrafficChart } from '../components/Chart';
 import { MetricCard } from '../components/MetricCard';
 import { DeviceTable } from '../components/DeviceTable';
-import { formatBytes, formatDate, LoadingState, Notice, PageHeader, Panel, PanelTitle } from '../components/ui';
+import { Button, formatBytes, formatDate, LoadingState, Notice, PageHeader, Panel, PanelTitle } from '../components/ui';
+
+type DashboardWidget = 'interfaces' | 'neighbors' | 'gateway' | 'alerts';
+const DASHBOARD_WIDGETS: Array<{ id: DashboardWidget; label: string }> = [
+  { id: 'interfaces', label: 'Active interfaces' },
+  { id: 'neighbors', label: 'Observed neighbors' },
+  { id: 'gateway', label: 'Default route' },
+  { id: 'alerts', label: 'Open alerts' },
+];
+const DEFAULT_DASHBOARD_WIDGETS: DashboardWidget[] = DASHBOARD_WIDGETS.map(({ id }) => id);
+
+type MetricDefinition = {
+  label: string; value: string | number; detail: string; icon: ReactNode;
+  tone: 'teal' | 'blue' | 'violet' | 'amber'; foot: string;
+};
 
 export function OverviewPage() {
   const { snapshot, connection, refresh } = useLive();
   const [selected, setSelected] = useState<Device | null>(null);
   const [interfaceFilter, setInterfaceFilter] = useState('');
+  const [dashboardWidgets, setDashboardWidgets] = useState<DashboardWidget[]>(DEFAULT_DASHBOARD_WIDGETS);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardSaving, setDashboardSaving] = useState(false);
+  const [dashboardMessage, setDashboardMessage] = useState<string | null>(null);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const interfaces = snapshot?.network.interfaces || [];
   const activeInterfaces = interfaces.filter((item) => item.state === 'up' && item.kind !== 'loopback');
   const samples = snapshot?.bandwidth || [];
@@ -23,24 +44,100 @@ export function OverviewPage() {
   const latest = [...points].sort((a, b) => b.captured_at - a.captured_at)[0];
   const defaultGateway = snapshot?.network.default_gateway || snapshot?.network.default_gateways?.[0]?.gateway || null;
   const devices = snapshot?.devices || [];
+  const metricDefinitions: Record<DashboardWidget, MetricDefinition> = {
+    interfaces: { label: 'ACTIVE INTERFACES', value: activeInterfaces.length, detail: `${interfaces.length} configured interface${interfaces.length === 1 ? '' : 's'}`, icon: <Network size={18} />, tone: 'teal', foot: 'Read from the local system' },
+    neighbors: { label: 'OBSERVED NEIGHBORS', value: snapshot?.device_count ?? devices.length, detail: `${snapshot?.online_device_count ?? devices.filter((item) => item.online).length} currently active neighbor state${(snapshot?.online_device_count ?? 0) === 1 ? '' : 's'}`, icon: <Wifi size={18} />, tone: 'blue', foot: 'Neighbor table + readable leases' },
+    gateway: { label: 'DEFAULT ROUTE', value: defaultGateway || 'Unavailable', detail: snapshot?.network.default_gateways?.[0]?.interface || 'No gateway reported', icon: <Router size={18} />, tone: 'violet', foot: 'Configuration only · not probed' },
+    alerts: { label: 'OPEN ALERTS', value: snapshot?.open_alert_count ?? 0, detail: 'Generated from enabled administrator rules', icon: <Bell size={18} />, tone: 'amber', foot: 'No synthetic alert counts' },
+  };
+
+  useEffect(() => {
+    let active = true;
+    void api.get<{ widgets: DashboardWidget[] }>('/dashboard/preferences')
+      .then((preferences) => {
+        const validWidgets = Array.isArray(preferences.widgets)
+          ? [...new Set(preferences.widgets.filter((widget) => DEFAULT_DASHBOARD_WIDGETS.includes(widget)))]
+          : [];
+        if (active && validWidgets.length > 0) setDashboardWidgets(validWidgets);
+      })
+      .catch((reason: unknown) => {
+        if (active) setDashboardError(reason instanceof Error ? reason.message : 'Dashboard layout could not be loaded.');
+      })
+      .finally(() => { if (active) setDashboardLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  function toggleDashboardWidget(widget: DashboardWidget) {
+    setDashboardError(null);
+    if (dashboardWidgets.includes(widget)) {
+      if (dashboardWidgets.length === 1) {
+        setDashboardMessage('At least one dashboard card must remain visible.');
+        return;
+      }
+      setDashboardWidgets(dashboardWidgets.filter((item) => item !== widget));
+    } else {
+      setDashboardWidgets([...dashboardWidgets, widget]);
+    }
+    setDashboardMessage(null);
+  }
+
+  function moveDashboardWidget(index: number, direction: -1 | 1) {
+    setDashboardMessage(null);
+    setDashboardError(null);
+    setDashboardWidgets((current) => {
+      const target = index + direction;
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  async function saveDashboardLayout() {
+    setDashboardSaving(true);
+    setDashboardMessage(null);
+    setDashboardError(null);
+    try {
+      const result = await api.put<{ widgets: DashboardWidget[] }>('/dashboard/preferences', { widgets: dashboardWidgets });
+      setDashboardWidgets(result.widgets);
+      setDashboardMessage('Your dashboard layout is saved to this account.');
+    } catch (reason) {
+      setDashboardError(reason instanceof Error ? reason.message : 'Dashboard layout could not be saved.');
+    } finally {
+      setDashboardSaving(false);
+    }
+  }
 
   if (!snapshot) return <><PageHeader eyebrow="AUTHORIZED SCOPE · LIVE HOST STATE" title="Network overview" description="Live passive inventory and local host interface telemetry." /><LoadingState label={connection === 'reconnecting' ? 'Reconnecting to the local backend…' : 'Collecting current host state…'} /></>;
 
   return <>
     <PageHeader eyebrow="AUTHORIZED SCOPE · LIVE HOST STATE" title="Network overview" description="A live, passive view of this host's network state and observed neighbors." action={<div className="updated-control"><span className={`live-marker ${connection === 'live' ? 'live-marker-on' : ''}`} />Updated {formatDate(snapshot.generated_at)}<button className="icon-button" onClick={() => void refresh()} aria-label="Refresh overview" title="Refresh now"><RefreshCw size={15} /></button></div>} />
 
+    <Panel className="dashboard-layout-panel">
+      <PanelTitle title="Dashboard layout" subtitle="Choose which measured summary cards appear and set their order. Preferences are saved per account." action={<span className="subtle-count">{dashboardWidgets.length} of {DASHBOARD_WIDGETS.length} visible</span>} />
+      <div className="dashboard-widget-list">
+        {DASHBOARD_WIDGETS.map(({ id, label }) => {
+          const position = dashboardWidgets.indexOf(id);
+          const visible = position >= 0;
+          return <div className={`dashboard-widget-row ${visible ? 'dashboard-widget-enabled' : ''}`} key={id}>
+            <label className="dashboard-widget-toggle"><input type="checkbox" checked={visible} disabled={visible && dashboardWidgets.length === 1} onChange={() => toggleDashboardWidget(id)} /><span>{label}</span></label>
+            <div className="dashboard-widget-order"><span>{visible ? `Position ${position + 1}` : 'Hidden'}</span><button className="icon-button" aria-label={`Move ${label} up`} title="Move up" disabled={!visible || position === 0} onClick={() => moveDashboardWidget(position, -1)}><ArrowUp size={14} /></button><button className="icon-button" aria-label={`Move ${label} down`} title="Move down" disabled={!visible || position === dashboardWidgets.length - 1} onClick={() => moveDashboardWidget(position, 1)}><ArrowDown size={14} /></button></div>
+          </div>;
+        })}
+      </div>
+      {dashboardError && <Notice tone="warning">{dashboardError}</Notice>}
+      <div className="dashboard-layout-footer"><span>{dashboardLoading ? 'Loading your saved layout…' : dashboardMessage || 'Changes take effect immediately; save to keep them for your next session.'}</span><Button variant="secondary" onClick={() => void saveDashboardLayout()} disabled={dashboardLoading || dashboardSaving}>{dashboardSaving ? <span className="button-spinner" /> : null}{dashboardSaving ? 'Saving…' : 'Save layout'}</Button></div>
+    </Panel>
+
     <div className="overview-grid metrics-grid">
-      <MetricCard label="ACTIVE INTERFACES" value={activeInterfaces.length} detail={`${interfaces.length} configured interface${interfaces.length === 1 ? '' : 's'}`} icon={<Network size={18} />} tone="teal" foot="Read from the local system" />
-      <MetricCard label="OBSERVED NEIGHBORS" value={snapshot.device_count ?? devices.length} detail={`${snapshot.online_device_count ?? devices.filter((item) => item.online).length} currently active neighbor state${(snapshot.online_device_count ?? 0) === 1 ? '' : 's'}`} icon={<Wifi size={18} />} tone="blue" foot="Neighbor table + readable leases" />
-      <MetricCard label="DEFAULT ROUTE" value={defaultGateway || 'Unavailable'} detail={snapshot.network.default_gateways?.[0]?.interface || 'No gateway reported'} icon={<Router size={18} />} tone="violet" foot="Configuration only · not probed" />
-      <MetricCard label="OPEN ALERTS" value={snapshot.open_alert_count ?? 0} detail="Generated from enabled administrator rules" icon={<Bell size={18} />} tone="amber" foot="No synthetic alert counts" />
+      {dashboardWidgets.map((widget) => <MetricCard key={widget} {...metricDefinitions[widget]} />)}
     </div>
 
     <div className="overview-main-grid">
       <Panel className="traffic-panel">
         <PanelTitle title="Host interface traffic" subtitle="Kernel byte-counter deltas · this computer only" action={<div className="panel-action-row"><span className="scope-tag"><Activity size={12} /> LOCAL HOST</span><select aria-label="Interface filter" value={interfaceFilter} onChange={(event) => setInterfaceFilter(event.target.value)}><option value="">All interfaces</option>{options.map((name) => <option key={name} value={name}>{name}</option>)}</select><Link className="link-button" to="/traffic">Details <ArrowUpRight size={14} /></Link></div>} />
         <div className="traffic-summary-row"><div><span><i className="legend-dot rx-dot" />Recent RX</span><b>{formatBytes(recentRx)}</b></div><div><span><i className="legend-dot tx-dot" />Recent TX</span><b>{formatBytes(recentTx)}</b></div><div className="traffic-latest"><span>Latest rate</span><b>{latest ? `${formatBytes(latest.rx_bytes_per_second + latest.tx_bytes_per_second, true)}` : 'Waiting for samples'}</b></div></div>
-        <div className="overview-chart"><TrafficChart samples={points} compact /></div>
+        <div className="overview-chart"><TrafficChart samples={points} compact displayTimezone={snapshot.display_timezone} /></div>
         <div className="panel-footnote"><span><i className="legend-dot rx-dot" />Received</span><span><i className="legend-dot tx-dot" />Transmitted</span><span className="footnote-right">Not per-device / not necessarily whole-LAN traffic</span></div>
       </Panel>
 
