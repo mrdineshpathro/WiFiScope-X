@@ -50,7 +50,7 @@ export function Layout() {
         </nav>
         <div className="sidebar-spacer" />
         <div className="scope-card"><div className="scope-card-icon"><ShieldCheck size={16} /></div><div><b>Privacy by default</b><span>Passive collection only</span></div><CircleHelp size={15} className="scope-help" /></div>
-        <div className="sidebar-bottom"><div className="side-footer"><span>v2.0.0</span><span className="footer-dot" /><span>MIT</span><span className="footer-dot" /><span>Kali Linux</span></div><div className="edition-label">NETWORK INTELLIGENCE CENTER</div></div>
+        <div className="sidebar-bottom"><div className="side-footer"><span>v3.0.0</span><span className="footer-dot" /><span>MIT</span><span className="footer-dot" /><span>Kali Linux</span></div><div className="edition-label">NETWORK INTELLIGENCE CENTER</div></div>
       </aside>
 
       <div className="workspace">

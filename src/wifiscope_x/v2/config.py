@@ -1,4 +1,4 @@
-"""V2 configuration. Sensitive configuration is read from the process environment only."""
+"""V3 configuration. Sensitive values are read from the process environment only."""
 from __future__ import annotations
 
 import ipaddress
@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -49,6 +50,16 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "llama3.2"
     redis_url: str | None = None
+    timezone: str = "Asia/Kolkata"
+
+    @field_validator("timezone")
+    @classmethod
+    def valid_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("timezone must be a valid IANA timezone, for example Asia/Kolkata") from exc
+        return value
 
     @field_validator("ollama_base_url")
     @classmethod
@@ -92,12 +103,13 @@ class Settings(BaseSettings):
 
     def public_configuration(self) -> dict[str, Any]:
         return {
-            "version": "2.0.0",
+            "version": "3.0.0",
             "bind_host": self.bind_host,
             "port": self.port,
             "allowed_hosts": self.allowed_hosts,
             "remote_access_enabled": self.remote_access_enabled,
             "database_dialect": self.database_url.split(":", 1)[0].split("+", 1)[0],
+            "timezone": self.timezone,
             "ollama_enabled": self.ollama_enabled,
             "ollama_model": self.ollama_model if self.ollama_enabled else None,
             "redis_enabled": bool(self.redis_url),

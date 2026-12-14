@@ -65,7 +65,7 @@ export function AuthScreen() {
             <button className="button button-primary auth-submit" disabled={busy} type="submit">{busy ? <><span className="button-spinner" /> Working…</> : <>{setupRequired ? 'Create administrator' : 'Sign in'} <ArrowRight size={17} /></>}</button>
           </form>
           {setupRequired && <p className="auth-password-note">Use a unique passphrase. Only a salted scrypt hash is stored locally.</p>}
-          <div className="auth-meta"><span>WiFiScope X 2.0.0</span><span>MIT · Kali Linux</span></div>
+          <div className="auth-meta"><span>WiFiScope X 3.0.0</span><span>MIT · Kali Linux</span></div>
         </div>
       </div>
     </main>

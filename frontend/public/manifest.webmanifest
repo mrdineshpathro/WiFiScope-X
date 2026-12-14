@@ -1,0 +1,18 @@
+{
+  "name": "WiFiScope X — Network Intelligence Center",
+  "short_name": "WiFiScope X",
+  "description": "Private, passive visibility for networks you own or are authorized to administer.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#101c2c",
+  "icons": [
+    {
+      "src": "/wifiscope-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

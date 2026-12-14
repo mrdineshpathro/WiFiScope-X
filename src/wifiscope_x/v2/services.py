@@ -5,6 +5,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -105,7 +106,7 @@ def upsert_observations(db: Session, observations: Iterable[DeviceObservation]) 
     for observation in observations:
         source = str(observation.source or "system_neighbor_table")
         if source.lower().startswith(("simulated", "synthetic")):
-            raise ValueError("synthetic observations are isolated from the live V2 inventory")
+            raise ValueError("synthetic observations are isolated from the live inventory")
         if not observation.device_id or len(observation.device_id) > 255:
             continue
         existing = db.get(Device, observation.device_id)
@@ -416,7 +417,17 @@ def get_device(db: Session, device_id: str) -> dict[str, Any] | None:
     return device_dict(device) if device else None
 
 
-def build_snapshot(db: Session, *, sample_interval: int) -> dict[str, Any]:
+def read_display_timezone(db: Session, default: str = "Asia/Kolkata") -> str:
+    setting = db.get(AppSetting, "display_timezone")
+    candidate = setting.value if setting is not None else default
+    try:
+        ZoneInfo(candidate)
+        return candidate
+    except (ZoneInfoNotFoundError, ValueError):
+        return default
+
+
+def build_snapshot(db: Session, *, sample_interval: int, timezone_default: str = "Asia/Kolkata") -> dict[str, Any]:
     network = collect_network_info()
     devices = list_devices(db)
     device_count = int(db.scalar(select(func.count(Device.id))) or 0)
@@ -427,6 +438,7 @@ def build_snapshot(db: Session, *, sample_interval: int) -> dict[str, Any]:
     domains = aggregate_domains(db, 30)
     return {
         "generated_at": iso_utc(utc_now()),
+        "display_timezone": read_display_timezone(db, timezone_default),
         "network": network,
         "devices": devices,
         "device_count": device_count,

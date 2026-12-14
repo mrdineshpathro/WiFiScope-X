@@ -23,7 +23,7 @@ from .schemas import (ChangePasswordRequest, CreateUserRequest, LoginRequest, Se
                       UpdateUserRequest)
 from .services import audit, user_dict
 
-router = APIRouter(prefix="/api/auth", tags=["authentication"])
+router = APIRouter(tags=["authentication"])
 _LOGIN_WINDOW_SECONDS = 60
 _LOGIN_MAX_ATTEMPTS = 8
 _login_attempts: dict[str, deque[float]] = defaultdict(deque)

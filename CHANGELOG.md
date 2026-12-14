@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.0 — 2026-12-14
+
+- Updated product, package, CLI, service and browser branding for WiFiScope X Advanced Network Intelligence OS 3.0.0.
+- Added an installable PWA manifest/icon and static-shell service worker that bypasses API data; split route bundles for a smaller initial download and upgraded React Router to its patched 7.x line.
+- Published authenticated API, health, OpenAPI, SSE and WebSocket paths under `/api/v3`; retained `/api` aliases for V2 clients.
+- Added validated per-account dashboard card visibility/order preferences with persistence in the existing local settings table.
+- Added an administrator-managed IANA display timezone. Browser date formatting follows that setting while stored timestamps remain UTC.
+- Kept the existing V2 database filename and schema namespace to preserve local accounts, historical data and configuration.
+- Updated dashboard controls and V3 API/security/privacy documentation. Router integrations, per-device telemetry, automatic DNS ingestion and PDF/XLSX reports remain unavailable; Docker runtime deployment and live vendor integrations are not validated.
+
 ## 2.0.0 — 2026-12-14
 
 Browser-first V2 release target.

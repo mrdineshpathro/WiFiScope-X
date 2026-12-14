@@ -1,4 +1,4 @@
-"""Non-interactive V2 lifecycle CLI. Daily monitoring and administration live in the browser."""
+"""Non-interactive V3 service CLI. Daily monitoring and administration live in the browser."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from wifiscope_x.banner import show_banner
 from .app import WEB_DIR, create_app
 from .config import Settings
 from .database import Database
@@ -65,7 +66,7 @@ def _health_url(settings: Settings, explicit: str | None = None) -> str:
 def _status(settings: Settings, explicit_url: str | None, as_json: bool) -> int:
     url = _health_url(settings, explicit_url)
     try:
-        request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "WiFiScope-X/2.0.0"})
+        request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "WiFiScope-X/3.0.0"})
         with urllib.request.urlopen(request, timeout=2) as response:
             data = json.loads(response.read(4096).decode("utf-8"))
         _emit({"service": "running", "url": url.rsplit("/api/health", 1)[0], **data}, as_json)
@@ -137,7 +138,7 @@ def _read_logs(lines: int, follow: bool) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="wifiscope", description="WiFiScope X 2.0 browser-first network monitoring service")
+    parser = argparse.ArgumentParser(prog="wifiscope", description="WiFiScope X 3.0 browser-first network intelligence service")
     parser.add_argument("--version", action="version", version=f"WiFiScope X {__version__}")
     parser.add_argument("--json", dest="json_output", action="store_true", help="print machine-readable JSON")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -175,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     as_json = bool(getattr(args, "json_output", False))
     try:
         if args.command == "serve":
+            show_banner()
             host = args.host or settings.bind_host
             port = args.port or settings.port
             if not 1 <= port <= 65535:

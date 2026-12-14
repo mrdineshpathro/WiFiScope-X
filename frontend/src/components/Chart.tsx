@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { Sample } from '../types';
-import { formatBytes } from './ui';
+import { formatBytes, formatTime } from './ui';
 
-export function TrafficChart({ samples, compact = false }: { samples: Sample[]; compact?: boolean }) {
+export function TrafficChart({ samples, compact = false, displayTimezone }: { samples: Sample[]; compact?: boolean; displayTimezone?: string }) {
   const data = useMemo(() => samples.map((row) => ({
-    time: new Date(row.captured_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: compact ? undefined : '2-digit' }),
+    time: formatTime(row.captured_at, !compact, displayTimezone),
     rx: Math.max(0, row.rx_bytes_per_second),
     tx: Math.max(0, row.tx_bytes_per_second),
     interface: row.interface,
-  })), [samples, compact]);
+  })), [samples, compact, displayTimezone]);
   if (!samples.length) return <div className={`chart-empty ${compact ? 'chart-empty-compact' : ''}`}><span className="chart-empty-icon">⌁</span><b>Waiting for real samples</b><small>The backend needs at least two local interface counter readings to calculate a rate.</small></div>;
   return (
     <div className={`chart-container ${compact ? 'chart-compact' : ''}`}>

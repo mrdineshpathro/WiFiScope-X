@@ -1,3 +1,3 @@
-"""WiFiScope X 2.0 browser-first application."""
+"""Version 3 application with the persisted V2 schema retained for migrations."""
 
-__version__ = "2.0.0"
+from wifiscope_x import __version__ as __version__
