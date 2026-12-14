@@ -1,11 +1,15 @@
 services:
   wifiscope:
     build: .
-    image: wifiscope-x:local
+    image: wifiscope-x:2.0.0-local
+    network_mode: host
     environment:
-      WIFISCOPE_DASHBOARD_TOKEN: ${WIFISCOPE_DASHBOARD_TOKEN:?Set a random token of at least 24 characters in your environment}
-    ports:
-      - "127.0.0.1:8765:8765"
+      WIFISCOPE_BIND_HOST: 127.0.0.1
+      WIFISCOPE_PORT: 8080
+      WIFISCOPE_REMOTE_ACCESS_ENABLED: "false"
+      WIFISCOPE_SAMPLE_INTERVAL_SECONDS: ${WIFISCOPE_SAMPLE_INTERVAL_SECONDS:-5}
+      WIFISCOPE_INVENTORY_INTERVAL_SECONDS: ${WIFISCOPE_INVENTORY_INTERVAL_SECONDS:-60}
+      WIFISCOPE_RETENTION_DAYS: ${WIFISCOPE_RETENTION_DAYS:-90}
     volumes:
       - wifiscope-state:/home/wifiscope/.local/state/wifiscope-x
     restart: unless-stopped
@@ -16,6 +20,12 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 20s
 
 volumes:
   wifiscope-state:

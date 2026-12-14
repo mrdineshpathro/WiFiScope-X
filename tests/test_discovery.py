@@ -1,6 +1,5 @@
 import unittest
 from unittest.mock import patch
-from pathlib import Path
 
 from wifiscope_x.discovery import collect_devices, parse_dnsmasq_leases
 

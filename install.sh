@@ -30,12 +30,13 @@ if [[ "${ID:-}" != "kali" ]]; then
 fi
 
 missing=()
-for command in python3 ip; do
-  command -v "$command" >/dev/null 2>&1 || missing+=("$command")
-done
-if ! python3 -c 'import venv' >/dev/null 2>&1; then missing+=("python3-venv"); fi
+command -v python3 >/dev/null 2>&1 || missing+=("python3")
+if command -v python3 >/dev/null 2>&1 && ! python3 -c 'import venv' >/dev/null 2>&1; then
+  missing+=("python3-venv")
+fi
 if ((${#missing[@]})); then
-  packages=(python3 python3-venv python3-pip iproute2)
+  packages=(python3 python3-venv python3-pip)
+  command -v ip >/dev/null 2>&1 || packages+=(iproute2)
   if command -v apt-get >/dev/null 2>&1; then
     echo "Missing runtime dependencies: ${missing[*]}"
     if confirm "Install ${packages[*]} using apt (administrator approval required)?"; then
@@ -55,6 +56,9 @@ if ((${#missing[@]})); then
     exit 1
   fi
 fi
+if ! command -v ip >/dev/null 2>&1; then
+  echo "Notice: iproute2 is not installed; WiFiScope will use its passive sysfs fallback and route details may be limited."
+fi
 
 mkdir -p "$APP_HOME" "$BIN_HOME"
 chmod 700 "$APP_HOME"
@@ -66,9 +70,13 @@ cat > "$BIN_HOME/wifiscope" <<EOF
 exec "$VENV/bin/wifiscope" "\$@"
 EOF
 chmod 700 "$BIN_HOME/wifiscope"
-"$BIN_HOME/wifiscope" db init
 "$BIN_HOME/wifiscope" doctor
 
+for script in start.sh stop.sh restart.sh status.sh logs.sh backup.sh restore.sh doctor.sh update.sh uninstall.sh; do
+  chmod 700 "$ROOT/$script"
+done
+
 echo
-echo "WiFiScope X installed. Ensure $BIN_HOME is on PATH."
-echo "No root service or persistent monitor was installed. Run: wifiscope --help"
+echo "WiFiScope X 2.0.0 installed. Ensure $BIN_HOME is on PATH."
+echo "Browser UI: http://127.0.0.1:8080"
+echo "Start the backend with ./start.sh; terminal use is limited to lifecycle, status, diagnostics, backup/restore and logs."

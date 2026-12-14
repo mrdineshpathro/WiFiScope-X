@@ -1,25 +1,26 @@
 # Security policy
 
-WiFiScope X is intended only for computers and networks the operator owns or has explicit authorization to administer. It is a passive inventory and local interface-counter tool; it is not an intrusion tool.
+WiFiScope X is for authorized network administration, not covert surveillance or offensive activity. Monitor only networks you own or are explicitly authorized to administer.
 
-## Supported security posture
+## V2 security controls
 
-- The core does not initiate network scans, packet capture, ARP spoofing, Wi-Fi deauthentication, certificate injection, HTTPS interception or encrypted-DNS bypass.
-- Router authentication is never bypassed. Live router adapters are not yet shipped; the adapter contract is read-only and requires documented APIs and explicit credentials.
-- The dashboard defaults to `127.0.0.1`. Non-loopback binds require `WIFISCOPE_DASHBOARD_TOKEN` with at least 24 characters. Remote `/api/*` routes use a constant-time bearer-token comparison. Static dashboard assets intentionally contain no inventory data.
-- SQLite uses bound parameters, foreign keys, a busy timeout and owner-only file/directory permissions when supported by the OS. The core does not store router credentials.
-- External public-IP lookup is explicitly opt-in. No telemetry or analytics are sent by default.
+- Backend binds to loopback port 8080 by default. Remote binding requires both `WIFISCOPE_REMOTE_ACCESS_ENABLED=true` and an explicit `--allow-remote` lifecycle flag. Browser API routes remain authenticated in either mode.
+- First-run administrator creation is local-loopback-only. Passwords use a salted scrypt hash; login attempts are rate-limited in-process; sessions are opaque, revocable and stored by hash. Browser sessions use HttpOnly, SameSite=Strict cookies; secure cookies are set when the app receives HTTPS through a trusted local proxy.
+- Users have admin/viewer roles. Viewer APIs are read-only; admin endpoints enforce roles and account changes revoke sessions. Cross-origin writes are rejected unless the origin is the application itself or an explicitly configured development origin.
+- HTTP security headers, request validation, upload limits, parameterized SQL, restrictive SQLite permissions and Alembic migrations are applied. Uvicorn access logs are disabled by the lifecycle CLI to avoid recording API paths/remote addresses.
+- The V2 server does not expose arbitrary shell execution. Collector calls use fixed arguments and local read-only OS data. No vendor router adapter or router credential vault is provided.
+- Ollama is disabled by default and the endpoint is constrained to HTTP loopback; proxy environment variables and redirects are not honored. Redis notifications contain invalidation signals only.
+
+## Remote deployment
+
+Prefer loopback, a trusted VPN, or an HTTPS reverse proxy on the same host. Complete first-run setup locally, configure an explicit host allowlist, and keep the database and reverse proxy administrator-controlled. Do not expose direct plaintext HTTP over an untrusted network. A browser account is required for every network/API data route. Remote deployments and optional PostgreSQL/Redis services must be threat-modeled by the administrator.
+
+## Explicitly prohibited behavior
+
+No HTTPS interception, certificate injection, ARP spoofing, deauthentication, encrypted-DNS bypass, covert persistence, credential interception, capture of passwords/cookies/private messages/page contents/tokens, unsupported-router claims or fabricated per-device traffic/topology.
 
 ## Reporting a vulnerability
 
-Please do not file a public issue for an unpatched security vulnerability. Contact the maintainer through a private GitHub security advisory for the repository at <https://github.com/mrdineshpathro/WiFiScope-X/security/advisories/new>. Include the affected version, impact, reproduction steps and any relevant logs after removing device identifiers, IP addresses, tokens and private DNS names. Do not include credentials or real user data.
+Please do not publish details of an unpatched vulnerability. Report it through a private GitHub security advisory at <https://github.com/mrdineshpathro/WiFiScope-X/security/advisories/new>. Include the affected version, impact and reproduction steps, and remove device identifiers, IP addresses, tokens, private DNS names and personal information from logs. Never send credentials or user data.
 
-We aim to acknowledge reports within seven days and coordinate a fix and disclosure timeline with the reporter. This project is currently maintained on a best-effort basis; avoid deploying it as a security boundary.
-
-## Operational guidance
-
-- Keep the dashboard on loopback or behind a trusted VPN/SSH tunnel. Do not reuse a token; keep it out of shell history, screenshots and issue reports.
-- Restrict file access to the local database, report exports and backups. Data may be sensitive even when DNS analytics are aggregate-only.
-- Use only known, version-appropriate DNS exports. Treat imported logs as untrusted input.
-- Never enable individual-device monitoring without informed consent and a reliable source.
-- The tool does not verify the operator's network authorization. That remains the administrator's responsibility.
+The project is maintained on a best-effort basis. Please allow time to investigate and coordinate a fix before public disclosure; do not rely on WiFiScope X as a security boundary.
