@@ -1,25 +1,30 @@
 # Privacy and authorized monitoring
 
-WiFiScope X is designed for authorized administration, not covert surveillance. It does not authenticate the operator's authority; obtain permission before observing a network or importing logs.
+WiFiScope X is intended for networks owned by or explicitly authorized by the administrator. The software cannot verify authorization. Keep monitoring transparent, minimize retention, and protect exports and backups.
 
-## Data collected by the current core
+## Data stored by V2.0.0
 
-- Local system interface configuration: interface names/types, IP addresses/prefix lengths, MAC addresses, routes, DNS resolvers and best-effort Wi-Fi SSID/signal details.
-- Passive neighbor entries: observed IP/MAC/interface/kernel state. Readable dnsmasq leases may add a hostname/IP/MAC. Names/types/OS/vendor are not actively fingerprinted and remain estimates/unknown.
-- Local host RX/TX byte counters sampled by `monitor` or while the dashboard is open.
-- Optional aggregate DNS rows from an administrator-selected Pi-hole CSV export: domain, hourly timestamp, record type, resolver status and source. Client columns are discarded.
-- Device aliases and report/audit metadata when set by a local administrator.
+- **Local network configuration:** interface name/type/state, configured addresses, MAC, route/gateway, resolver addresses, selected DHCP option names and best-effort Wi-Fi metadata from the host OS.
+- **Passive device inventory:** local neighbor table and readable DHCP leases; address, MAC when present, hostname from a lease, interface, neighbor state, source and observation times. Aliases are optional local labels. Manufacturer/category/OS are unknown or estimated unless a trustworthy source is available.
+- **Host-interface telemetry:** byte totals/deltas, rates, interface, capture time and explicit `host_interface`/`local_host_interface` provenance.
+- **Aggregate DNS:** only after an administrator imports an authorized Pi-hole CSV. Stored values are domain, hourly bucket, record type counts, success/failure/blocked totals and source. Client/device columns and all fields after query status are discarded.
+- **Accounts and security metadata:** username, display name, salted scrypt password hash, opaque session-token hash/expiry, role, administrative audit metadata and report metadata. Plain passwords and raw session tokens are not stored.
+- **Alert rules/history:** administrator-defined rule parameters and event metadata based on passive observations or host counters.
 
-## Not collected by the current core
+The SQLite database is stored in the user state directory with owner-only permissions where the platform permits. PostgreSQL can be selected via an administrator-supplied SQLAlchemy URL; credentials should be supplied through a protected environment or secret manager, not committed to `.env.example`.
 
-Passwords, cookies, page contents, private messages, authentication tokens, packet payloads and individual device browsing histories. It does not intercept HTTPS, bypass encrypted DNS, spoof ARP, deauthenticate wireless clients or perform active network discovery. The public-IP request is opt-in and sent to `api.ipify.org` only when explicitly requested.
+## Not collected or inferred
 
-## Scope pitfalls
+No packet payloads, passwords, cookies, private messages, page contents, access tokens, TLS data, certificate injection, HTTPS interception, credential interception, ARP spoofing, deauthentication or encrypted-DNS bypass. There is no active network scan or probe. No live router API credentials are included or collected by the V2.0.0 core.
 
-A host interface counter is the traffic seen by one interface on the monitored computer. It is not a router counter, cannot reliably identify a LAN client, may include local/virtual traffic and must not be converted into per-device estimates. A DHCP lease is not proof the client is online. An ARP/neighbor state is only a local cache observation. DNS lookups do not establish that a person opened a page; apps, background services, caches and prefetching also issue queries.
+Host interface byte counters are not assigned to individual devices and may not equal whole-LAN or WAN totals. A device's DHCP lease does not prove it is online; neighbor state is a local cache observation. A DNS query does not prove that a person visited a website. VPNs, DoH/DoT, resolver choice, caching and background application traffic all affect DNS visibility. Per-device DNS, per-device bandwidth and topology remain unavailable unless reliable, authorized sources are implemented.
 
-## Retention and access
+## Sources, retention and sharing
 
-The database is user-local and defaults to owner-only file permissions. Data is retained until the operator removes it or runs `wifiscope db purge --days N`; automatic deletion scheduling and a restore command are not yet implemented. Use `wifiscope db backup PATH` for a consistent SQLite backup. SQLite `secure_delete` is enabled for deletion operations, but physical erasure depends on the filesystem, SSD wear-leveling and backups. Exports and backups may contain network identifiers—store and share them carefully, and securely delete them when no longer needed. No data is transmitted to a cloud service by default.
+No network telemetry is sent to a cloud service by default. The optional Ollama endpoint is restricted to loopback; only aggregate counts and host-interface totals are sent to the configured local model. Optional Redis carries only invalidation signals. A PostgreSQL instance is an administrator-selected external service. Public IP lookup is not part of the V2 dashboard.
 
-Individual-device DNS reporting is disabled and not implemented. Do not enable such a feature without explicit, informed consent from each monitored person and reliable device identity. Aggregate analytics should remain the default.
+The default retention is 90 days for time-series samples, aggregate DNS buckets, acknowledged alerts, audit events and report metadata. The administrator may change it in Settings; pruning runs periodically. Device inventory is retained until an administrator reviews/deletes the database. SQLite secure-delete is enabled, but physical erasure depends on the filesystem, storage hardware and backup copies.
+
+Use `./backup.sh` to create a consistent SQLite snapshot. Restore with `./restore.sh PATH` while the service is stopped; a verified pre-restore backup is retained. Reports and backups can contain addresses, device identifiers and DNS names. Share only with authorized recipients and remove files when no longer needed. Built-in backup/restore applies to file-backed SQLite only.
+
+Per-device DNS attribution is disabled. Do not attempt attribution without explicit consent, an authorized source and reliable identity mapping. Keep aggregate reporting as the default.

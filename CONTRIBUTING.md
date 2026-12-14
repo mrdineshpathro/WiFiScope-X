@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve WiFiScope X. The project prioritizes privacy, correct provenance and transparent capability limits over collecting more data.
+WiFiScope X prioritizes authorization, privacy, provenance and honest capability reporting. Do not introduce data collection or active behavior without updating the threat model and privacy documentation.
 
 ## Development setup
 
@@ -8,27 +8,27 @@ Thanks for helping improve WiFiScope X. The project prioritizes privacy, correct
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --editable '.[test]'
-make test
-make lint
+.venv/bin/python -m unittest discover -s tests -v
+cd frontend
+npm ci
+npm run build
 ```
 
-Optional UI and report dependencies are in the `tui` and `reports` extras. Optional native helpers are independent of the Python runtime; build them with `make test-native` when gcc/g++ are available.
+Optional database/runtime packages are in the `postgres` and `redis` extras. The local assistant uses the Python standard library and an administrator-run loopback Ollama service. Optional native/language helpers are independent of the backend; see [`docs/language-roles.md`](docs/language-roles.md).
 
-## Contribution requirements
+## Requirements for changes
 
-- Make changes on a topic branch and open a pull request with a concise problem statement, test evidence and user-facing impact.
-- Add deterministic tests using simulated data. Do not make tests depend on a live router, public IP service or Wi-Fi adapter.
-- Keep data-source provenance on every metric. Do not label host counters as per-device or router-wide usage.
-- Do not add active discovery, packet inspection, authentication bypass, credential collection, traffic disruption or stealth features.
-- Use documented, read-only router APIs and explicit administrator credentials for any future adapter. Never put credentials in test fixtures or logs.
-- DNS changes must remain aggregate by default. Individual device attribution requires a strong consent and identity model.
-- Validate and bound external inputs; use SQL parameters; set HTTP timeouts; never invoke a shell with user-controlled strings.
-- Update README and privacy/security documentation when a feature collects or stores new data.
+- Add deterministic tests with isolated temporary databases. Do not depend on live Wi-Fi, routers, public DNS or credentials.
+- Preserve metric provenance. Host counters must never be called per-device or router-wide usage.
+- Do not infer a topology edge, DNS attribution or identity from unrelated observations.
+- Keep all router integrations documented, read-only, explicitly administrator-authorized and authentication-preserving. Do not add authentication bypass.
+- Do not add active discovery, packet capture, traffic disruption, HTTPS interception, certificate injection, encrypted-DNS bypass, credential collection, covert persistence or arbitrary shell execution.
+- Keep DNS aggregate-only by default. Input importers must discard client fields and bound file size/row handling.
+- Keep V2 browser-first. Do not add an interactive terminal monitoring menu or make the browser call localhost services other than same-origin API proxy routes.
+- Validate and bound API input, protect secrets, enforce user roles, avoid logging private data and update privacy/security docs when storage changes.
+- Synthetic fixtures belong in tests or a clearly isolated demo store; never mix them into live telemetry.
+- State unsupported and untested capabilities explicitly. An interface or mock is not proof of a working integration.
 
-## Style
+## Migrations, frontend and tests
 
-Python targets 3.10+, uses type hints and the standard library for the core. Keep optional packages optional. SQL schema changes belong in a new numbered migration and require tests for upgrades from the previous schema.
-
-## Testing
-
-Run `make test` and `make lint`. If adding optional code in another language, include a standalone build/test instruction and state clearly when that toolchain was not available for validation. Do not claim a feature is supported solely because an interface or placeholder exists.
+Create a new Alembic revision for schema changes; do not rewrite migrations already released. `frontend/` is built with Vite and writes the static app to `src/wifiscope_x/v2/web/`, which is packaged with the Python wheel. Run the V2 unit/integration tests, TypeScript/Vite build and available native tests before making support claims. Update README, API, architecture and language-role docs as needed.

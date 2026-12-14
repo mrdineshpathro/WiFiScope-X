@@ -11,7 +11,7 @@ lint:
 	rm -rf src/wifiscope_x/__pycache__ src/wifiscope_x/*/__pycache__ tests/__pycache__
 
 run:
-	$(PYTHON) -m wifiscope_x --help
+	$(PYTHON) -m wifiscope_x.v2 --help
 
 build-c:
 	$(MAKE) -C native/c

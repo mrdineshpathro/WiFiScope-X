@@ -1,5 +1,8 @@
-# WiFiScope X core uses only the Python standard library.
-# Optional extras:
-#   pip install '.[tui]'       # Rich/Textual interactive terminal UI
-#   pip install '.[reports]'   # XLSX and PDF report exporters
-#   pip install '.[test]'      # pytest
+# WiFiScope X V2 backend runtime dependencies.
+# PostgreSQL, Redis, local assistant and test tooling are optional extras in pyproject.toml.
+alembic>=1.13,<2
+fastapi>=0.115,<1
+pydantic-settings>=2.4,<3
+python-multipart>=0.0.9,<1
+SQLAlchemy>=2.0,<3
+uvicorn>=0.30,<1

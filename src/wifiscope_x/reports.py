@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 from .database import Database, utc_now
-from .discovery import collect_devices
 from .network import collect_network_info
 
 SUPPORTED_FORMATS = {"csv", "json", "xml", "html", "txt", "xlsx", "pdf"}

@@ -1,145 +1,99 @@
-# WiFiScope X
+# WiFiScope X 2.0.0
 
-**Privacy-conscious, authorized network visibility for Kali Linux and other Linux hosts.**
+**Network Intelligence Center · Kali Linux · MIT**
 
-WiFiScope X is a local-first Python CLI, SQLite inventory and read-only web dashboard. Its working core observes interface configuration, the host's kernel neighbor table and readable DHCP lease files, then records **the local host's own interface byte counters**. It does not assume that a host is a router and never divides host counters into guessed device usage.
+Developed by [Dinesh Pathro](https://github.com/mrdineshpathro)
 
-> **Authorization boundary:** Use only on systems and networks you own or are explicitly authorized to administer. The current release is passive by default. It does not perform a ping sweep, packet capture, ARP spoofing, Wi-Fi deauthentication, HTTPS interception, encrypted-DNS bypass, credential collection or router-authentication bypass.
+WiFiScope X is a browser-first, local-first platform for administrators monitoring networks they own or are explicitly authorized to administer. The supported operator interface is the authenticated React/TypeScript dashboard at **`http://127.0.0.1:8080`**; terminal commands are limited to installation, backend lifecycle/status, diagnostics, backups/restores and logs.
 
-## Current implementation status
+## Safe scope by default
 
-This repository is a working **phase-one foundation with selected phase-two/three utilities**, not a claim that every vendor adapter and enterprise feature in the master specification is complete.
+- Passive Linux inventory from the local neighbor table and readable DHCP leases; no ping sweep or active scan.
+- Real RX/TX deltas from the monitored host's kernel interface counters. They describe **this host only** and are never divided into guessed device usage.
+- Aggregate-only DNS analytics from an administrator-selected Pi-hole CSV export. Client fields are discarded; no DNS source is read automatically.
+- User authentication and admin/viewer roles, local aliases, configurable alert rules, history, JSON/CSV/HTML reports, REST endpoints, WebSocket and SSE updates.
+- No packet capture, HTTPS interception, certificate injection, ARP spoofing, Wi-Fi deauthentication, encrypted-DNS bypass, credential interception, shell-execution API, or router-authentication bypass.
 
-### Implemented and testable
+A DNS query is not proof that a person visited a site. VPNs, encrypted DNS and caching limit DNS visibility. Router-wide/per-device bandwidth, vendor router APIs, individual DNS attribution and real topology remain **unavailable unless an authorized data source is implemented and configured**. The application labels those limits rather than estimating them.
 
-- Linux interface discovery using `ip`/sysfs; IPv4/IPv6 addresses and prefixes, MAC, link state, default routes, DNS resolver configuration and best-effort Wi-Fi SSID/signal/rate via `iw`.
-- Passive IPv4/IPv6 neighbor-table inventory and dnsmasq lease reading. Device type, vendor and OS remain **unknown/estimated** unless a trustworthy source supplies them.
-- Local interface RX/TX counters from `/proc/net/dev`, with baseline handling, reset-safe deltas, rates, samples and hourly/daily/weekly/monthly aggregate buckets.
-- SQLite migrations, restrictive local file permissions, device aliases, aggregate DNS statistics schema, alerts/settings/audit/report tables, and explicit `local_host_interface` provenance.
-- A test-only simulated router adapter whose values are marked synthetic and are not inserted into live telemetry.
-- Aggregate DNS CSV import for a locally exported, compatible Pi-hole query log. Client columns are discarded. DNS attribution is not enabled.
-- A loopback-first dashboard with Server-Sent Events, responsive device inventory, locally bundled Chart.js traffic chart and CSV/HTML report download. Remote API access requires a bearer token of at least 24 characters.
-- TXT, CSV, JSON, XML and HTML reports. PDF/XLSX are optional (`pip install '.[reports]'`).
-- Optional Textual/Rich terminal UI (`pip install '.[tui]'`); the CLI remains dependency-light without extras.
-- CLI JSON output, diagnostics, migration initialization, report export, and a Kali-only interactive-terminal startup banner.
+## Install and use
 
-### Explicitly unavailable in this release
+Requirements: Kali/Linux, Python 3.10+, and `iproute2` recommended for richer route/neighbor details. The React client is built into the repository; Node.js is only needed for frontend development.
 
-- Live OpenWrt/MikroTik/TP-Link/ASUS/Netgear/Ubiquiti/pfSense/OPNsense integrations, SNMPv3, IPFIX/NetFlow and router DNS API adapters. The plugin contract and simulated adapter are present; live adapter capability is **not** advertised as available.
-- Per-device bandwidth, router-wide bandwidth, device session duration, MAC manufacturer/OUI resolution, OS fingerprinting, individual DNS attribution, automated anomaly detection, active health probes and alert generation.
-- Account/role management, PostgreSQL, encrypted secret vault, PDF/XLSX without the optional extras, and an AI/Ollama engine.
-- The optional language-specific tools under `optional/` are standalone reference helpers; they are not all invoked by the Python runtime. See [architecture notes](docs/architecture.md) for what was and was not exercised here.
+```bash
+./install.sh       # creates a user-owned virtual environment; no root service
+./start.sh         # starts the local backend in the background
+./status.sh
+```
 
-If the router or DNS source does not expose authorized statistics, WiFiScope X reports them unavailable rather than manufacturing estimates.
+Open **<http://127.0.0.1:8080>**. On first run, create an administrator from this loopback page using a unique passphrase of at least 14 characters. Setup is intentionally local-only. Passwords are stored as salted scrypt hashes; browser sessions use opaque, revocable tokens in HttpOnly, SameSite=Strict cookies.
 
-## Quick start
+```bash
+./logs.sh          # follow the service log; use --lines 200 to inspect a fixed tail
+./restart.sh
+./stop.sh
+./doctor.sh
+./backup.sh        # defaults to ~/.local/state/wifiscope-x/backups/
+./restore.sh /path/to/backup.sqlite3  # stops service; validates and preserves pre-restore data
+./update.sh        # fast-forward current Git upstream if configured, reinstall and restart if needed
+./uninstall.sh     # remove application; keep database/logs/backups
+./uninstall.sh --purge  # asks before deleting saved state; requires a terminal
+```
 
-Requirements: Python 3.10+ and Linux. `iproute2` is strongly recommended for addresses/routes/neighbors; `iw` and NetworkManager's `nmcli` add optional Wi-Fi/DHCP details. The core has no mandatory third-party Python dependencies.
+The installer and service run as the regular user. `install.sh` asks before installing missing system packages with `apt`; it does not install a root daemon. The default database is `${XDG_STATE_HOME:-~/.local/state}/wifiscope-x/wifiscope-v2.sqlite3`, with owner-only permissions where supported. Alembic migrations run at backend startup.
+
+The non-interactive service CLI is also available as `wifiscope serve`, `wifiscope status`, `wifiscope doctor`, `wifiscope logs`, `wifiscope backup PATH` and `wifiscope restore PATH`. There is no V2 terminal monitoring menu.
+
+## Browser modules
+
+- **Overview:** live local route/interface state, passive neighbor inventory and sampled host counters.
+- **Device inventory:** search, local display aliases, observation provenance and detail drawer. Unknown/estimated fields stay marked; no router topology is fabricated.
+- **Traffic analytics:** RX/TX samples by range/interface, plus an administrator-only “Sample now” action. The first counter reading establishes a baseline.
+- **DNS analytics:** aggregate domain query counts. Administrators may upload a compatible local Pi-hole CSV (maximum 5 MiB); only timestamp/domain/type/status aggregates are stored. Import formats vary by Pi-hole version; verify the export first.
+- **Alerts:** administrator-enabled new-neighbor or local host RX/TX rate rules, cooldown, acknowledgement and rule controls. Rules only act on future real observations.
+- **Reports:** administrator-generated JSON, CSV or HTML downloads and metadata history. Files are not retained by the backend. PDF/XLSX exports are not included in V2.0.0.
+- **Local assistant:** optional Ollama integration, disabled by default. If enabled, its endpoint must be loopback-only; the prompt contains aggregate counts and host totals, not device identifiers or DNS names. AI responses can be wrong.
+- **Settings:** sampling/retention controls, account roles, password changes, runtime diagnostics and optional-service status.
+
+The admin account can create `admin` or read-only `viewer` users. Viewer access is authenticated and read-only. Disabling a user or changing their role revokes their existing sessions.
+
+## API and realtime updates
+
+All data and administrative API routes require an authenticated session; `/api/auth/status`, `/api/auth/login`, `/api/auth/setup` and the minimal `/api/health` endpoint are the bootstrap/health exceptions. The authenticated OpenAPI document is at **`/api/openapi.json`**. Realtime connections use authenticated **`/api/ws`** WebSocket snapshots and **`/api/events`** SSE snapshots.
+
+Common endpoints include `GET /api/overview`, `GET /api/network`, `GET /api/devices`, `POST /api/devices/refresh`, `GET /api/traffic`, `POST /api/traffic/sample`, `GET /api/dns`, `POST /api/dns/import-pihole`, `GET /api/alerts`, `POST /api/alerts/rules`, `GET /api/settings`, `PATCH /api/settings/monitoring`, `GET /api/diagnostics`, and `POST /api/reports`. See [API details](docs/api.md).
+
+## Remote use and optional services
+
+Remote binding is off by default. Prefer loopback, a trusted VPN, or an HTTPS reverse proxy on the same host. Finish first-run setup locally. For a deliberate direct remote bind, set `WIFISCOPE_REMOTE_ACCESS_ENABLED=true`, configure `WIFISCOPE_ALLOWED_HOSTS` in `.env`, then run `./start.sh --allow-remote`. Direct HTTP over an untrusted network is not safe; use encrypted transport. Browser API access is always authenticated.
+
+Environment examples are in [`.env.example`](.env.example).
+
+- **PostgreSQL:** `python -m pip install '.[postgres]'`, then set a protected `WIFISCOPE_DATABASE_URL=postgresql+psycopg://...`. The built-in backup/restore scripts currently support file-backed SQLite; use PostgreSQL's `pg_dump`/`pg_restore` for PostgreSQL.
+- **Redis:** `python -m pip install '.[redis]'` and set `WIFISCOPE_REDIS_URL`. Redis carries snapshot-invalidation notifications only; it receives no device or DNS records.
+- **Ollama:** install/run Ollama locally, select a model with `WIFISCOPE_OLLAMA_MODEL`, and set `WIFISCOPE_OLLAMA_ENABLED=true`. The backend rejects non-loopback model endpoints and does not honor HTTP proxy variables for this call.
+- **Docker on Linux/Kali:** `docker compose up --build` uses the host network namespace so the loopback-only setup form and passive host view work, runs as an unprivileged user, drops capabilities and stores state in a named volume. It binds to host loopback port 8080; remote access is disabled.
+
+## Development and verification
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install --editable .
-wifiscope --help
-wifiscope status --json
-wifiscope interfaces
-wifiscope devices
-wifiscope monitor --count 5 --interval 1
-wifiscope history --today
-wifiscope domains --aggregate
-wifiscope report
+python -m pip install --editable '.[test]'
+.venv/bin/python -m unittest discover -s tests -v
+cd frontend && npm ci && npm run build
+cd .. && make test-native
 ```
 
-The default database is `${XDG_STATE_HOME:-~/.local/state}/wifiscope-x/wifiscope.sqlite3`. Override it with `--database /path/to/file.sqlite3` (place the global option before the subcommand). Data is local; no external lookup is made unless requested.
+`npm run build` writes the packaged static browser client to `src/wifiscope_x/v2/web/`. For UI development, run `wifiscope serve` in one terminal and `npm run dev` from `frontend/` in another; Vite proxies `/api` and `/api/ws` to the loopback backend. The C/C++/Assembly and other language tools are optional stand-alone helpers; see [language roles](docs/language-roles.md) and [`optional/README.md`](optional/README.md). Tests use isolated SQLite databases and do not require a live router or Wi-Fi adapter.
 
-### Kali installer
+## Limitations that matter
 
-```bash
-./install.sh
-```
+- No live OpenWrt, MikroTik, TP-Link, ASUS, Netgear, Ubiquiti, pfSense or OPNsense adapter ships enabled. The read-only adapter contract is a framework only.
+- No router-wide/per-device byte counters, session-duration analytics, active health probes, OUI lookup, OS fingerprinting or device graph/topology are asserted.
+- DNS capture is not enabled; only explicitly imported aggregate exports are stored. Individual DNS attribution is disabled.
+- PostgreSQL support is optional and code-path availability is not a claim of deployment validation. Redis is an optional invalidation bus. Both require administrator configuration.
+- Browser-generated reports currently support JSON, CSV and HTML; no PDF/XLSX output in V2.0.0.
+- The optional language helpers are not all loaded by the Python backend and may require toolchains not installed on Kali by default.
 
-The installer creates a user-owned venv and `~/.local/bin/wifiscope`. It asks before using `apt` to install missing dependencies, does not install a root service, and does not run the application as root. `update.sh` reinstalls the current checkout; fetch source updates separately with Git. See `uninstall.sh`. The database is retained on uninstall unless `--purge` is explicitly approved in an interactive terminal.
-
-### CLI examples
-
-```bash
-wifiscope --version
-wifiscope status --json
-wifiscope interfaces --json
-wifiscope devices --no-refresh
-wifiscope devices --set-alias mac:aa:bb:cc:dd:ee:ff "Lab laptop"
-wifiscope monitor --interface wlan0 --count 10 --interval 1 --json
-wifiscope bandwidth --limit 30
-wifiscope history --weekly --json
-wifiscope domains --aggregate --import-pihole-csv ./pihole-query-log.csv
-wifiscope export --format csv --output ./network-report.csv
-wifiscope report --format html --output ./network-report.html
-wifiscope doctor
-wifiscope tui
-wifiscope db backup ./backup.sqlite3
-wifiscope db purge --days 90
-```
-
-`monitor --count 0` runs until interrupted. Counter deltas use bytes; rate output is bytes/second. Decimal MB/GB and binary MiB/GiB labels are kept distinct in the library. Interface totals may count traffic differently on bridged, virtual or multi-interface hosts and should not be interpreted as whole-LAN totals.
-
-The `--public-ip` option on `status`, `report` or `export` makes one explicit request to `api.ipify.org`; the service sees the host's public IP. Without the flag, no public-IP lookup occurs.
-
-### Dashboard
-
-```bash
-wifiscope dashboard                 # http://127.0.0.1:8765
-```
-
-The dashboard samples local host counters while it is running. The default bind is loopback only. To bind beyond loopback, set a random token (at least 24 characters) in `WIFISCOPE_DASHBOARD_TOKEN` and explicitly supply an address such as `--host 0.0.0.0`. API routes are read-only and require `Authorization: Bearer <token>` on non-loopback binds. Setting the token also protects a loopback backend behind a reverse proxy or tunnel. The static shell contains no private network data; do not expose the service to an untrusted network. The token is not logged or stored by WiFiScope X.
-
-`docker compose up --build` is an optional isolated deployment. It publishes only on `127.0.0.1`, runs as an unprivileged container user and requires `WIFISCOPE_DASHBOARD_TOKEN`. Container networking observes the container's network namespace unless an administrator deliberately changes the setup; it is not a substitute for router telemetry.
-
-### Reports and optional extras
-
-```bash
-python -m pip install '.[reports]'  # openpyxl + reportlab: XLSX and PDF
-python -m pip install '.[tui]'      # Rich + Textual interactive UI
-wifiscope export --format xlsx --output report.xlsx
-wifiscope export --format pdf --output report.pdf
-```
-
-The Pi-hole import accepts a locally exported CSV shaped like `timestamp,query,type,status,...`. Verify the Pi-hole version's export format before importing; malformed lines are skipped. Client/device columns are not stored. Importing a CSV is an administrator-initiated action.
-
-## Privacy and security
-
-- Aggregate DNS analytics are the only DNS view. Per-device DNS identity is rejected by the SQL schema unless consent is explicitly set; no current ingest path stores it.
-- DNS logs may reveal sensitive interests. Use only with informed authorization, retain the minimum, and delete exported logs after use. A DNS query is not proof a person visited a site.
-- Credentials are not accepted or stored by the current router plugin framework. Do not put tokens/passwords in the example configuration or commit secrets.
-- Remote dashboard access is authenticated; prefer loopback, VPN or SSH port forwarding. The dashboard has no write/admin operations in this release.
-- Local SQLite files are created with owner-only permissions where the OS permits. Protect backups and exports too.
-- Public IP lookup is opt-in and external.
-
-Read [SECURITY.md](SECURITY.md), [privacy documentation](docs/privacy.md), the [architecture/status matrix](docs/architecture.md) and [third-party notices](docs/third-party.md).
-
-## Development and tests
-
-```bash
-make test
-make lint
-make test-native  # optional C/C++ helpers, requires gcc/g++/make
-```
-
-Core tests use the standard library's `unittest` runner and simulated fixtures; they do not require a live Wi-Fi adapter or router. No active network scan is performed. Optional dependencies/toolchains that are not present in a test environment are not reported as verified.
-
-## Repository layout
-
-```text
-src/wifiscope_x/        Python CLI, inventory, SQLite, DNS aggregation and dashboard
-src/wifiscope_x/web/    Local HTML/CSS/JavaScript dashboard
-src/wifiscope_x/routers/ Adapter interface and isolated simulator
-src/wifiscope_x/migrations/ Versioned SQLite schema
-native/                 Optional C counters and C++ streaming helper
-optional/               Optional Go, Rust, assembly, Perl, Ruby, PHP and PowerShell tools
-docs/                   Architecture, API and privacy notes
-tests/                  Unit and integration tests
-install.sh              User-scoped Kali/Linux installer
-```
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+See [privacy](docs/privacy.md), [security](SECURITY.md), [architecture/status matrix](docs/architecture.md), [language roles](docs/language-roles.md), [contributing](CONTRIBUTING.md) and [third-party notices](docs/third-party.md).

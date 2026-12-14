@@ -28,7 +28,7 @@ def show_banner(stream=None, *, force: bool = False) -> bool:
         f"{purple}╚███╔███╔╝██║██║     ██║███████║╚██████╔╝██║     ███████╗{reset}",
         f"{purple} ╚══╝╚══╝ ╚═╝╚═╝     ╚═╝╚══════╝ ╚═════╝ ╚═╝     ╚══════╝{reset}",
         f"{cyan}Tool Name: WiFiScope X{reset}  {green}Mode: Authorized Network Monitoring{reset}",
-        "Developer: Dinesh Pathro  |  Version: 1.0.0",
+        "Developer: Dinesh Pathro  |  Version: 2.0.0",
         "Platform: Kali Linux  |  License: MIT",
         "GitHub:    https://github.com/mrdineshpathro",
         "Instagram: https://www.instagram.com/mr_dineshpatro",
