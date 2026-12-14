@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <title>WiFiScope X · Network Overview</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/vendor/chart.umd.min.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="/" aria-label="WiFiScope X home">
+        <span class="brand-mark">W<span>×</span></span>
+        <span><strong>WiFiScope <em>X</em></strong><small>NETWORK OBSERVABILITY</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav>
+        <a class="nav-item selected" href="#overview"><span class="nav-icon">◈</span>Overview</a>
+        <a class="nav-item" href="#devices"><span class="nav-icon">▦</span>Device inventory</a>
+        <a class="nav-item" href="#traffic"><span class="nav-icon">⌁</span>Traffic</a>
+        <a class="nav-item" href="#privacy"><span class="nav-icon">◇</span>Privacy & scope</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="secure-card"><span class="secure-icon">◉</span><div><strong>Local-first by design</strong><small>No cloud account. No packet capture.</small></div></div>
+        <div class="sidebar-foot">WIFISCOPE X <span>·</span> v1.0.0</div>
+      </div>
+    </aside>
+
+    <main class="main" id="overview">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">W<span>×</span></span><strong>WiFiScope <em>X</em></strong></div>
+        <div class="crumb"><span>Workspace</span><b>/</b><strong>Network overview</strong></div>
+        <div class="top-actions">
+          <div class="live-state"><span class="pulse"></span><span id="connection-label">CONNECTING</span></div>
+          <button id="theme-toggle" class="icon-button" title="Toggle light mode" aria-label="Toggle light mode">◐</button>
+          <a class="avatar" href="#privacy" title="Privacy and scope">DP</a>
+        </div>
+      </header>
+
+      <section class="page-intro">
+        <div><p class="eyebrow">NETWORK INTELLIGENCE <span class="eyebrow-dot"></span> AUTHORIZED SCOPE</p>
+          <h1>Network overview</h1>
+          <p class="subhead">A clear view of this host's network state and passively observed neighbors.</p></div>
+        <div class="updated"><span class="refresh-glyph">↻</span><span>Updated <strong id="updated-at">—</strong></span></div>
+      </section>
+
+      <section class="metric-grid" aria-label="Network summary">
+        <article class="metric-card accent-cyan"><div class="metric-head"><span>ACTIVE INTERFACES</span><span class="metric-icon">⌘</span></div><div class="metric-value" id="metric-interfaces">—</div><div class="metric-foot"><i class="status-dot cyan-dot"></i><span id="metric-interface-note">Loading system interfaces</span></div><div class="metric-glow"></div></article>
+        <article class="metric-card accent-green"><div class="metric-head"><span>NEIGHBORS SEEN</span><span class="metric-icon">▦</span></div><div class="metric-value" id="metric-devices">—</div><div class="metric-foot"><i class="status-dot green-dot"></i><span>Passive inventory · no active scan</span></div><div class="metric-glow"></div></article>
+        <article class="metric-card accent-purple"><div class="metric-head"><span>DEFAULT GATEWAY</span><span class="metric-icon">⌖</span></div><div class="metric-value small-value" id="metric-gateway">—</div><div class="metric-foot"><i class="status-dot purple-dot"></i><span id="metric-gateway-note">Route configuration</span></div><div class="metric-glow"></div></article>
+        <article class="metric-card accent-amber"><div class="metric-head"><span>OPEN ALERTS</span><span class="metric-icon">△</span></div><div class="metric-value" id="metric-alerts">0</div><div class="metric-foot"><i class="status-dot amber-dot"></i><span>No alert rules configured</span></div><div class="metric-glow"></div></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel traffic-panel" id="traffic">
+          <div class="panel-heading"><div><div class="panel-title-row"><h2>Host interface traffic</h2><span class="tag tag-cyan">LOCAL HOST</span></div><p>Kernel byte counters · sampled by this dashboard process</p></div><div class="traffic-actions"><select id="traffic-interface" aria-label="Select interface"><option value="">Waiting…</option></select><button class="text-link" id="export-csv" type="button">Export CSV <span>↗</span></button></div></div>
+          <div class="traffic-totals"><div><span class="traffic-label"><i class="legend-dot rx-dot"></i>Recent RX</span><strong id="rx-total">—</strong></div><div><span class="traffic-label"><i class="legend-dot tx-dot"></i>Recent TX</span><strong id="tx-total">—</strong></div><div class="traffic-rate"><span>Latest rate</span><strong id="latest-rate">—</strong></div></div>
+          <div class="chart-wrap"><canvas id="traffic-chart" aria-label="Recent host interface traffic rates" role="img"></canvas><div id="chart-empty" class="chart-empty">Waiting for the first interface samples…</div></div>
+          <div class="chart-legend"><span><i class="legend-dot rx-dot"></i>Received (RX)</span><span><i class="legend-dot tx-dot"></i>Transmitted (TX)</span><span class="chart-scope">Not per-device or whole-LAN usage</span></div>
+        </article>
+
+        <article class="panel network-panel">
+          <div class="panel-heading"><div><h2>Network state</h2><p>Configuration observed on this system</p></div><span class="mini-status" id="network-status">—</span></div>
+          <div class="network-details">
+            <div class="detail-row"><span class="detail-icon cyan-bg">⌖</span><div><small>ACTIVE WI-FI</small><strong id="wifi-name">Not connected / unavailable</strong></div><span class="detail-side" id="wifi-signal">—</span></div>
+            <div class="detail-row"><span class="detail-icon green-bg">⌘</span><div><small>LOCAL IPv4</small><strong id="local-ip">—</strong></div></div>
+            <div class="detail-row"><span class="detail-icon purple-bg">◎</span><div><small>DNS RESOLVERS</small><strong id="dns-list">—</strong></div></div>
+          </div>
+          <div class="address-footer"><span>IPv4 route <b id="ipv4-route">—</b></span><span>IPv6 route <b id="ipv6-route">—</b></span></div>
+        </article>
+      </section>
+
+      <section class="panel devices-panel" id="devices">
+        <div class="panel-heading device-heading"><div><div class="panel-title-row"><h2>Observed devices</h2><span class="count-pill" id="device-count">0</span></div><p>Neighbor cache and available DHCP leases · names and types may be estimated</p></div><div class="device-tools"><label class="search-box"><span>⌕</span><input id="device-search" type="search" placeholder="Search devices…" autocomplete="off"></label><button id="download-report" class="outline-button">↓ <span>Report</span></button></div></div>
+        <div class="table-scroll"><table><thead><tr><th>DEVICE</th><th>ADDRESS</th><th>MAC ADDRESS</th><th>INTERFACE</th><th>OBSERVATION</th><th></th></tr></thead><tbody id="device-rows"><tr class="empty-row"><td colspan="6">No neighbor entries observed yet. This does not mean the network is empty.</td></tr></tbody></table></div>
+        <div class="table-foot"><span><i class="status-dot green-dot"></i>Online state is based on kernel neighbor state, not a probe</span><span id="table-source">Passive sources only</span></div>
+      </section>
+
+      <section class="lower-grid">
+        <article class="panel capability-panel"><div class="panel-heading"><div><h2>Capabilities</h2><p>Available data sources</p></div><span class="cap-icon">⟡</span></div><div class="cap-list"><div><span class="cap-ok">●</span><span>Linux interface counters</span><b>Available</b></div><div><span class="cap-ok">●</span><span>Neighbor & DHCP inventory</span><b>Passive</b></div><div><span class="cap-off">●</span><span>Router per-device counters</span><b>Unavailable</b></div><div><span class="cap-off">●</span><span>DNS analytics source</span><b>Not configured</b></div></div></article>
+        <article class="panel notice-panel" id="privacy"><div class="notice-icon">◇</div><div><h2>Scope & privacy</h2><p>Host counters describe traffic seen by this computer only. No individual device traffic is inferred from them. DNS analytics are aggregate-only and disabled until an administrator configures an authorized source.</p><a href="https://github.com/mrdineshpathro/WiFiScope-X/blob/main/docs/privacy.md" rel="noreferrer">Read the privacy guide <span>↗</span></a></div></article>
+      </section>
+      <footer class="footer"><span>WiFiScope X <b>·</b> Authorized Network Monitoring</span><span>Data stays on this host by default.</span></footer>
+    </main>
+  </div>
+
+  <dialog id="token-dialog" class="token-dialog">
+    <form method="dialog" id="token-form"><div class="dialog-mark">W<span>×</span></div><h2>Remote dashboard access</h2><p>This instance requires a Bearer token configured by its administrator. The token stays in this page's memory and is not saved.</p><label for="api-token">Dashboard token</label><input id="api-token" type="password" autocomplete="off" required><div class="dialog-error" id="token-error"></div><div class="dialog-actions"><button value="cancel" class="outline-button">Cancel</button><button id="token-submit" value="default" class="primary-button">Connect securely</button></div></form>
+  </dialog>
+  <div id="device-drawer" class="drawer" aria-hidden="true"><button id="drawer-close" class="drawer-close" aria-label="Close details">×</button><div id="drawer-content"></div></div>
+</body>
+</html>

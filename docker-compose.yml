@@ -1,0 +1,21 @@
+services:
+  wifiscope:
+    build: .
+    image: wifiscope-x:local
+    environment:
+      WIFISCOPE_DASHBOARD_TOKEN: ${WIFISCOPE_DASHBOARD_TOKEN:?Set a random token of at least 24 characters in your environment}
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - wifiscope-state:/home/wifiscope/.local/state/wifiscope-x
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  wifiscope-state:

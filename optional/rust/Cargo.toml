@@ -1,0 +1,9 @@
+[package]
+name = "wifiscope-counter-validator"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Offline JSON validator for administrator-supplied router counters"
+
+[dependencies]
+serde_json = "1"

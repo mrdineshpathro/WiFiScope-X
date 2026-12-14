@@ -1,0 +1,15 @@
+# Example only. The core currently uses command-line flags / environment variables.
+# Never put router passwords or bearer tokens in this file.
+[application]
+monitor_interval_seconds = 5
+retention_days = 90
+
+[privacy]
+public_ip_lookup_enabled = false
+aggregate_dns_enabled = false
+per_device_dns_enabled = false
+
+[dashboard]
+host = "127.0.0.1"
+port = 8765
+# For a remote bind, set WIFISCOPE_DASHBOARD_TOKEN in the process environment.
